@@ -233,7 +233,7 @@ class IppDriver extends Driver {
 
                     location: attr["printer-location"],
 
-                    manufacturer: attr["printer-make-and-model"],
+                    manufacturer: attr["printer-make-and-model"], 
 
                     model: attr["printer-make-and-model"],
 

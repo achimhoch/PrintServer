@@ -21,13 +21,13 @@ class PrinterService extends BaseService {
     //----------------------------------------------------------
     //Druckerstatus normalisieren und validieren
     //----------------------------------------------------------
-    normalizedStatus(status) {
+    normalizeStatus(status) {
         //console.log(status);
-        const normalized = String(status || "").trim().toUpperCase();
+        const value = String(status || "").trim().toUpperCase();
         //console.log(normalized);
-        if (!Object.values(PRINTER_STATUS).includes(normalized)) {
+        /*if (!Object.values(PRINTER_STATUS).includes(normalized)) {
             throw new Error(`Ungültiger Druckerstatus: ${status}`);
-        }
+        }*/
 
         const aliases = {
             IDLE: PRINTER_STATUS.ONLINE,
@@ -52,19 +52,19 @@ class PrinterService extends BaseService {
     //----------------------------------------------------------
     getStatusFields(status) {
         //console.log(status);
-        const normalized = this.normalizedStatus(status);
+        const normalized = this.normalizeStatus(status);
 
         return {
             status: normalized,
             online: normalized !== PRINTER_STATUS.OFFLINE,
-            busy: normalized !== PRINTER_STATUS.PRINTING
+            busy: normalized === PRINTER_STATUS.PRINTING
         };
     }
     //----------------------------------------------------------
     //Statussnapshot für Monitor
     //----------------------------------------------------------
     getStatusSnapshot(printer) {
-        const status = this.normalizedStatus(printer.status) || (printer.online ? PRINTER_STATUS.ONLINE : PRINTER_STATUS.OFFLINE);
+        const status = this.normalizeStatus(printer.status) || (printer.online ? PRINTER_STATUS.ONLINE : PRINTER_STATUS.OFFLINE);
 
         return {
             status,
@@ -82,7 +82,7 @@ class PrinterService extends BaseService {
             return null;
         }
 
-        const oldStatus = this.normalizedStatus(printer.status) || (printer.online ? PRINTER_STATUS.ONLINE : PRINTER_STATUS.OFFLINE);
+        const oldStatus = this.normalizeStatus(printer.status) || (printer.online ? PRINTER_STATUS.ONLINE : PRINTER_STATUS.OFFLINE);
         const fields = this.getStatusFields(status);
 
         const values = {
@@ -121,8 +121,8 @@ class PrinterService extends BaseService {
         }
 
         // Erreichbarkeit bestätigen, BUSY-Status aber beibehalten.
-        const currentStatus =
-            String(printer.status || "").toUpperCase();
+        //const currentStatus = String(printer.status || "").toUpperCase();
+        const currentStatus = this.normalizeStatus(printer.status);
 
         const status =
             currentStatus === PRINTER_STATUS.BUSY
@@ -157,7 +157,7 @@ class PrinterService extends BaseService {
             lastSeen: new Date()
         };
         
-        const entity = this.repository.upsertDiscovery(data);
+        const entity = await this.repository.upsertDiscovery(data);
 
         this. eventBus.publish("printer.updated", entity);
 
@@ -179,7 +179,7 @@ class PrinterService extends BaseService {
             return null;
 
         const rawStatus = typeof driverState === "string" ? driverState : driverState.status;
-        const status = this.normalizedStatus(rawStatus);
+        const status = this.normalizeStatus(rawStatus);
 
         if (!status) {
             throw new Error("Unbekannter Status vom Treiber empfangen.");

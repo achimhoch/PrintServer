@@ -83,7 +83,7 @@ class ExpressServer {
 
     }
 
-    //----------------------------------------------------------
+    //---------------------------------------------------------- 
     // Middleware
     //----------------------------------------------------------
 
@@ -106,14 +106,27 @@ class ExpressServer {
 
         this.app.use(middleware.RequestId());
 
-        this.app.use(middleware.RequestLogger(this.bootstrap.eventBus));
+        this.app.use(middleware.RequestLogger(this.bootstrap.eventBus)); 
 
         if (security.rateLimit.enabled) {
             this.app.use(middleware.RateLimiter({windowMs: security.rateLimit.windowMs, max: security.rateLimit.max})); 
         }
 
         if (security.apiKey.enabled) {
-            this.app.use("/app", middleware.Authentication({enabled: true, apiKey: security.apiKey.key, header: security.apiKey.header})); 
+            //this.app.use("/app", middleware.Authentication({enabled: true, apiKey: security.apiKey.key, header: security.apiKey.header})); 
+            const clientAuth = middleware.Authentication({
+                enabled: true,
+                clientAuthenication: true,
+                registry: this.bootstrap.printAppRegistry
+            });
+
+            this.app.use("/app", (req, res, next) => {
+                if (req.path === "/register") {
+                    return next();
+                }
+
+                return clientAuth(req, res, next);
+            });
         }
 
         //this.app.use(this.authMiddleware.authenticate());

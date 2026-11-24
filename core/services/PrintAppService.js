@@ -64,7 +64,7 @@ class PrintAppService {
         }
         if (values.queueId !== undefined) {
             if (values.queueId !== null) {
-                const queue = await this.repository.model.sequelize.models.Queue.findByPk(values.queueId);
+                const queue = await this.repository.model.sequelize.models.Queue.findByPk(values.queueId); 
                 if (!queue) throw new Error("Queue nicht gefunden");
             }
             patch.queueId = values.queueId;

@@ -118,6 +118,7 @@ class PrinterRepository extends SequelizeRepository {
     async upsertDiscovery(printer) {
         //console.log(printer.status);
         //console.log(statusFields);
+        console.log(printer);
         let entity = null;
        
 
@@ -136,7 +137,7 @@ class PrinterRepository extends SequelizeRepository {
             //console.log("Uri: ", entity?.id);
         }
 
-        const discoveredStatus = printer.status ? this.normalizedStatus(printer.status) : PRINTER_STATUS.IDLE;
+       /* const discoveredStatus = printer.status ? this.normalizedStatus(printer.status) : PRINTER_STATUS.IDLE;
         //console.log(discoveredStatus);
         const statusFields = this.getStatusFields(discoveredStatus);
         //console.log(statusFields);
@@ -147,7 +148,7 @@ class PrinterRepository extends SequelizeRepository {
             lastSeen: new Date(),
             lastUpdate: new Date(),
             discovered: true
-        };
+        };*/
 
        
 
@@ -156,7 +157,7 @@ class PrinterRepository extends SequelizeRepository {
 
             try {
                 //await this.update(entity.id, {
-                const result = await entity.update(data);
+                const result = await entity.update(printer);
                 /*const result = await entity.update({
                     ...printer,
                     online: true,
@@ -181,7 +182,7 @@ class PrinterRepository extends SequelizeRepository {
         }
         
         try {
-            const created = await this.create(data);
+            const created = await this.create(printer);
             /*const created = await this.create({
                 ...printer,
                 lastSeen: new Date(),

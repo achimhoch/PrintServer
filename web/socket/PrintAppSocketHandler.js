@@ -41,6 +41,7 @@ class PrintAppSocketHandler {
                 });
                 socket.on("printapp:configuration:request", async () => {
                     const fresh = await this.service.getClientConfiguration(client);
+                    console.log(fresh);
                     socket.emit("printapp:config", fresh);
                 });
                 socket.on("disconnect", () => {

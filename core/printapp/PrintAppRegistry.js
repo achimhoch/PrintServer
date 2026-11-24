@@ -13,7 +13,7 @@ class PrintAppRegistry {
             const active = this.active.get(payload.clientId);
             if (active?.socket) active.socket.disconnect(true);
         });
-        this.eventBus.subscribe("printapp.configuration.changed", payload => {
+        this.eventBus.subscribe("printapp.configuration.changed", payload => { 
             this.pushConfiguration(payload.clientId).catch(error =>
                 logger.error("PrintApp configuration push failed", error)
             );
@@ -44,7 +44,7 @@ class PrintAppRegistry {
             return null;
 
         }
-        const client = await this.service.authenticateApiKey(apiKey);
+        const client = await this.service.authenticateApiKey(apiKey); 
 
         if (!client) {
             logger.warn("PrintApp: API-Key ungültig.");
@@ -92,7 +92,7 @@ class PrintAppRegistry {
         socket.data.printAppClient = client;
         const payload = { clientId: client.clientId, status: "online", lastSeen: now };
         this.eventBus.publish("printapp.status", payload);
-        return this.service.getClientConfiguration(client);
+        return this.service.getClientConfiguration(client); 
     }
     async heartbeat(socket) {
         const client = socket.data.printAppClient;

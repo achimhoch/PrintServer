@@ -203,7 +203,7 @@ class RouteRegistry {
 
             {
                 path: "/admin/printapps",
-                router: new PrintAppPageRoutes(this.bootstrap).build(),
+                router: new PrintAppPageRoutes(this.bootstrap).build(), 
                 public: false,
                 type: "web",
                 roles: ["admin"]
