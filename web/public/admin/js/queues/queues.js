@@ -108,7 +108,7 @@ class Queues {
     //Render
     //----------------------------------------------------------
     render() {
-        this.filteredqueues = [...this.queues.values()];
+        this.filteredqueues = [...this.queues.values()]; 
         this.sort()
         this.renderPage();
         this.renderPagination();    
@@ -212,7 +212,7 @@ class Queues {
                 <td>${queue.status || ""}</td>
 
                 <td>
-                <a href="/queues/${queue.id}"><img src="../images/eye.png" /></a>
+                <a href="/admin/queues/${queue.id}"><img src="../images/eye.png" /></a> 
                 </td>
 
         `;

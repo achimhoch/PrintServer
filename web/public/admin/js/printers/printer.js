@@ -238,7 +238,7 @@ class Printers {
 
                 <td>
 
-                <span class="badge ${printer.duplex ? "bg-primary" : "bg-secondary"}">
+                <span class="badge ${printer.duplex ? "bg-primary" : "bg-secondary"}"> 
 
                 ${printer.duplex ? "Ja" : "Nein"}
 

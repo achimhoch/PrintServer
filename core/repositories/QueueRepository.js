@@ -304,6 +304,13 @@ class QueueRepository extends SequelizeRepository {
 
     }
 
+    async get(id) {
+
+        this.model.findAll({
+            where: {id: id}
+        });
+    }
+
 }
 
 module.exports = QueueRepository;

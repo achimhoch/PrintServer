@@ -31,7 +31,7 @@ class PrinterView {
         const data = document.getElementById("data");
         const id = data.dataset.id;
         //console.log(id);
-        const response = await fetch(`/api/printers/${id}`); 
+        const response = await fetch(`/api/printers/${id}`);  
         //console.log(response);
         const printer = await response.json();
         //console.log(printer);

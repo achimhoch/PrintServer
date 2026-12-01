@@ -64,7 +64,7 @@ class PrinterListController {
 
        // res.send(req.params.id);
 
-        res.render("admin/view_v2", { pages: page, id: req.params.id, name: printer.name, });  
+        res.render("admin/view_v2", { pages: page, id: req.params.id, name: printer.name, });   
 
          
 

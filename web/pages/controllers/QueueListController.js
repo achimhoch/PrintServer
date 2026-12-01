@@ -47,7 +47,7 @@ class QueueListController {
 
     async get(req, res) {
 
-        const queue = await this.manager.View(req.params.id);
+        const queue = await this.manager.get(req.params.id);
 
         if (!queue) {
 
@@ -55,7 +55,7 @@ class QueueListController {
 
                 success: false,
 
-                message: "Printer not found"
+                message: "Queue not found"
 
             });
 
@@ -64,7 +64,7 @@ class QueueListController {
 
        res.send(req.params.id);
 
-        //res.render("printers/view_v2", { id: req.params.id, name: printer.name, });  
+        //res.render("printers/view_v2", { id: req.params.id, name: printer.name, });   
 
          
 

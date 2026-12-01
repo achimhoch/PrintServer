@@ -72,7 +72,7 @@ class QueueController {
             }
 
             res.json({
-                success: true,
+                success: true, 
 
                 data: queue
             });

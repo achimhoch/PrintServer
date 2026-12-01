@@ -28,7 +28,7 @@ class QueueRoutes {
             //this.queueController.list
             async (req, res, next) => {
                 try {
-                    const queues = await this.queueManager.All();
+                    const queues = await this.queueManager.All(); 
 
                     /*res.json({
                         success: true,

@@ -35,7 +35,7 @@ class QueueRoutes {
 
             "/",
 
-            this.controller.list
+            this.controller.list 
 
         );
 
@@ -51,7 +51,7 @@ class QueueRoutes {
 
             "/",
 
-            this.controller.create
+            this.controller.create 
 
         );
 
