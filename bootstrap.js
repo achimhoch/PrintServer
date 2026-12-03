@@ -42,6 +42,8 @@ const PrinterManager = require("./core/managers/PrinterManager");
 const QueueManager = require("./core/managers/QueueManager");
 const JobManager = require("./core/managers/JobManager");
 const PrintAppManager = require("./core/managers/PrintAppManager");
+const PrintStreamManager = require("./core/printapp/PrintStreamManager");
+const PrintStreamHandler = require("./core/printapp/PrintStreamHandler");
 
 const Scheduler = require("./core/managers/Scheduler");
 const Monitor = require("./core/monitor/Monitor");
@@ -71,6 +73,7 @@ const DriverFactory = require("./core/drivers/DriverFactory");
 const ExpressServer = require("./web/ExpressServer");
 const SocketServer = require("./web/SocketServer");
 const PrintAppRegistry = require("./core/printapp/PrintAppRegistry");
+const PrintAppSocketHandler = require("./web/socket/PrintAppSocketHandler");
 
 //------------------------------------------------------------
 //Auth
@@ -205,14 +208,38 @@ class Bootstrap {
 
         this.printAppManager = new PrintAppManager(this.printAppService);
 
+        this.printStreamManager = new PrintStreamManager({
+            spoolDirectory: "/var/spool/printserver/printapp",
+            maxJobSize: 100 * 1024 * 1024,
+            maxChunkSize: 64 * 1024,
+            authorizeQueue: async ({ userId, clientId, queueId }) => {
+                return this.queueManager.canPrint(userId, queueId);
+            },
+            submitSpool: async spool => {
+                return this.jobManager.createFromSpool(spool);
+            }
+        });
+        
+        await this.printStreamManager.initialize();
+
+        this.printStreamHandler = new PrintStreamHandler(this.printStreamManager, logger);
+
         this.printAppRegistry = new PrintAppRegistry(
             this.printAppRepository,
             this.printAppService,
             this.eventBus,
-            { timeouts: 90000 }
+            { timeoutMs: 90000 }
         );
 
         await this.printAppRegistry.initialize();
+
+        /*this.printAppSocketHandler = new PrintAppSocketHandler(
+            this.printAppRegistry,
+            this.printAppService,
+            this.printStreamHandler
+        );*/
+
+      
 
         //
         // Discovery
@@ -303,7 +330,7 @@ class Bootstrap {
         //
 
         this.sessionManager = new SessionManager({
-            durastion: config.get("authentication.session.duration"),
+            duration: config.get("authentication.session.duration"),
             cookieName: config.get("authentication.session.cookieName")
         }); 
 

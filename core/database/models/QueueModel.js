@@ -28,6 +28,12 @@ module.exports = sequelize => {
 
             },
 
+            UserId: {
+                type: DataTypes.STRING(128),
+                allowNull: true,
+                
+            },
+
             enabled: {
 
                 type: DataTypes.BOOLEAN,

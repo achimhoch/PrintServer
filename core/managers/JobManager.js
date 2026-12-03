@@ -2,11 +2,12 @@
 
 class JobManager {
 
-    constructor(service, eventBus) { 
+    constructor(service, eventBus, options = {}) { 
 
         this.service = service;
         this.eventBus = eventBus;
 
+        this.spoolToJob = options.spoolToJob || this.defaultSpoolToJob.bind(this);
     }
 
     //---------------------------------------------------------- 
@@ -307,6 +308,56 @@ class JobManager {
             queueId
         );
 
+    }
+
+    async creteFromSpool(spool) {
+
+        if (!spool) {
+            throw new Error("PRINT_SPOOL_MISSING");
+        }
+
+        if (!spool.filePath) {
+            throw new Error("PRINT_SPOOL_FILE_MISSING");
+        }
+
+        if (!spool.queueId) {
+            throw new Error("PRINT_SPOOL_QUEUE_MISSING");
+        }
+
+        if (!spool.userId) {
+            throw new Error("PRINT_SPOOL_USER_MISSING");
+        }
+
+        const job = await this.spoolToJob(spool);
+
+        if (!job) {
+            throw new Error("PRINT_SPOOL_JOB_MAPPING_FAILED");
+        }
+
+        const saved = await this.create(job);
+
+        return saved;
+
+    }
+
+    async defaultSpoolToJob(spool) {
+
+        const metadata = spool.metadata || {};
+
+        return {
+            queueId: spool.queueId,
+            printerId: spool.printerId || null,
+            userId: spool.userId,
+            name: metadata.name || metadata.fileName || spool.fileName || "PrintApp-Druckauftrag",
+            fileName: spool.fileName || null,
+            filePath: spool.filePath,
+            mimeType: metadata.mimeType || spool.mimeType || "application/octet-stream",
+            size: spool.size || 0,
+            sha256: spool.sha256 || null,
+            source: "PrintApp",
+            status: "QUEUED",
+            submittedAt: new Date()
+        };
     }
 
     //----------------------------------------------------------

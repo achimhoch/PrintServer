@@ -237,6 +237,65 @@ class QueueManager {
     }
 
     //----------------------------------------------------------
+    //Benutzerberechtigungen prüfen
+    //----------------------------------------------------------
+    async isUserAssigned(userId, queueId) {
+        if (userId === null || userId === undefined) {
+            return false;
+        }
+
+        if (queueId === null || queueId === undefined) {
+            return false;
+        }
+
+        const queue = await this.service.get(queueId);
+
+        if (!queue) {
+            return false;
+        }
+
+        const data = typeof queue.get === "function"
+            ? queue.get({ plain: true })
+            : queue;
+
+        if (data.userId !== null && data.userId !== undefined && String(data.userId) === String(userId)) {
+            return true;
+        }
+
+        if (Array.isArray(data.userIds)) {
+            return data.userIds.some(id => String(id) === String(userId));
+        }
+
+        return false;
+    }
+
+    async canPrint(userId, queueId) {
+        const assigned = await this.isUserAssigned(userId, queueId);
+
+        if (!assigned)
+            return false;
+
+        const queue = await this.service.get(queueId);
+
+        if (!queue) 
+            return false;
+
+        const data = typeof queue.get === "function"
+            ? queue.get({ plain: true })
+            : queue;
+
+        if (data.enabled === false) 
+            return false;
+
+        if (data.paused === true)
+            return false
+        if (data.status === "PAUSED")
+            return false;
+
+        return true;
+    }
+
+    //----------------------------------------------------------
     // Queue abrufen
     //----------------------------------------------------------
 

@@ -54,20 +54,20 @@ class SocketServer {
 
         this.registerEventBus();
 
-        if (!this.bootstrap?.printAppRegistry && !this.bootstrap?.printAppService) {
-            throw new Error("PrintAppSocketHandler konnte nicht initialisiert werden: " +
-                "printAppRegistry oder printAppService fehlt im Bootstrap.");
+        if (!this.bootstrap?.printAppRegistry && !this.bootstrap?.printAppService && !this.bootstrap?.printStreamHandler) {
+            throw new Error("PrintAppSocketHandler konnte nicht initialisiert werden: " + 
+                "printAppRegistry oder printAppService oder PrintStreamHandler fehlt im Bootstrap.");
         }
 
         const PrintAppSocketHandler = require("./socket/PrintAppSocketHandler");
         this.printAppHandler = new PrintAppSocketHandler(
             this.io,
             this.bootstrap.printAppRegistry,
-            this.bootstrap.printAppService
+            this.bootstrap.printAppService,
+            this.bootstrap.printStreamHandler
         );
+       
         this.printAppHandler.initialize();
-        
-
         logger.info("Socket.IO-Namespace /printapp registriert");
         logger.info("SocketServer initialized");
 
