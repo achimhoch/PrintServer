@@ -54,6 +54,8 @@ class SocketServer {
 
         this.registerEventBus();
 
+        //PrintAPP-Namespace
+
         if (!this.bootstrap?.printAppRegistry && !this.bootstrap?.printAppService && !this.bootstrap?.printStreamHandler) {
             throw new Error("PrintAppSocketHandler konnte nicht initialisiert werden: " + 
                 "printAppRegistry oder printAppService oder PrintStreamHandler fehlt im Bootstrap.");

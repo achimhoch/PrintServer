@@ -28,7 +28,7 @@ module.exports = sequelize => {
 
             },
 
-            UserId: {
+            userId: {
                 type: DataTypes.STRING(128),
                 allowNull: true,
                 

@@ -1,5 +1,7 @@
 "use strict";
 
+const { randomUUID } = require("crypto");
+
 class JobManager {
 
     constructor(service, eventBus, options = {}) { 
@@ -310,7 +312,7 @@ class JobManager {
 
     }
 
-    async creteFromSpool(spool) {
+    async createFromSpool(spool) {
 
         if (!spool) {
             throw new Error("PRINT_SPOOL_MISSING");
@@ -320,15 +322,52 @@ class JobManager {
             throw new Error("PRINT_SPOOL_FILE_MISSING");
         }
 
-        if (!spool.queueId) {
+        if (!spool.queueId === null || spool.queueId === undefined) {
             throw new Error("PRINT_SPOOL_QUEUE_MISSING");
         }
 
-        if (!spool.userId) {
+        if (!spool.printerId === null || spool.printerId === undefined) {
+            throw new Error("PRINT_SPOOL_PRINTER_MISSING");
+        }
+
+        if (!spool.userId === null || spool.userId === undefined) {
             throw new Error("PRINT_SPOOL_USER_MISSING");
         }
 
-        const job = await this.spoolToJob(spool);
+        const metadata = spool.metadata || {};
+
+        const document = metadata.fileName || spool.fileName || metadata.document || "PrintApp-Dokument";
+
+        const job = {
+            id: randomUUID(),
+            name: metadata.name || document,
+            document: document,
+            owner: String(spool.userId),
+            printerId: String(spool.printerId),
+            queueId: String(spool.queueId),
+            spoolFile: spool.filePath,
+            status: "QUEUED",
+            priority: metadata.priority ?? 50,
+            copies: metadata.copies ?? 1,
+            pages: metadata.pages ?? 0,
+            printedPages: 0,
+            color: metadata.color ?? false,
+            duplex: metadata.duplex ?? false,
+            media: metadata.media || "A4",
+            language: metadata.language || "PDF",
+            submittedAt: new Date(),
+            options: {
+                source: "PrintApp",
+                clientId: spool.clientId || null,
+                size: spool.size || 0,
+                sha256: spool.sha256 || null,
+                mimeType: metadata.mimeType || "application/octet-stream"
+            }
+        };
+
+        return this.create(job);
+
+        /*const job = await this.spoolToJob(spool);
 
         if (!job) {
             throw new Error("PRINT_SPOOL_JOB_MAPPING_FAILED");
@@ -336,7 +375,7 @@ class JobManager {
 
         const saved = await this.create(job);
 
-        return saved;
+        return saved;*/
 
     }
 

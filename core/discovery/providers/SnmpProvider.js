@@ -1,216 +1,478 @@
 "use strict";
 
-const snmp = require("net-snmp");
+const net = require("net");
 
-const DiscoveryProvider = require("../DiscoveryProvider");
+const DiscoveryProvider = require("../DiscoveryProvider"); 
+
+const logger = require("../../logging/LogManager").getLogger("SnmpProvider");   
+
+const SnmpClient = require("../../snmp/SnmpClient");
+const SnmpPrinterMib = require("../../snmp/SnmpPrinterMib");
+const SnmpManufacturer = require("../../snmp/SnmpManufacturer");
 
 class SnmpProvider extends DiscoveryProvider {
 
-    constructor(options = {}) {
+    constructor(options = {}, dependencies = {}) {
 
-        super("SnmpProvider");
+        super({
+
+            name: "SnmpProvider",
+
+            type: "snmp",
+
+            enabled: options.enabled !== false,
+
+            ...options
+
+        });
 
         this.options = {
 
             enabled: true,
 
-            port: 161,
-
             version: "2c",
 
             community: "public",
 
-            timeout: 1500,
+            port: 161,
+
+            timeout: 2000,
 
             retries: 1,
 
             concurrency: 32,
 
+            maxHosts: 65536,
+
+            maxRows: 1000,
+
             subnets: [],
 
             excludeIps: [],
+
+            ippPort: 631,
+
+            monitoring: {
+
+                enabled: true,
+
+                interval: 60000
+
+            },
 
             ...options
 
         };
 
+        this.printerRepository =
+            dependencies.printerRepository || null;
+
+        this.client = new SnmpClient({
+
+            ...this.options,
+
+            maxRows: this.options.maxRows
+
+        });
+
+        this.mib = new SnmpPrinterMib(
+            this.client
+        );
+
+        this.monitorTimer = null;
+
+        this.initialized = false;
         this.running = false;
 
     }
-
     //----------------------------------------------------------
     // Initialisieren
     //----------------------------------------------------------
 
     async initialize() {
-
-        if (!this.options.enabled)
+        if (this.initialized) 
             return;
 
+        /*if (!this.driver) {
+            logger.error("Ipp-Treiber benötigt.");
+            throw new Error("IPPScanProvider: IPP-Treiber wird benötigt.");
+        }*/
+
+        await super.initialize();
+        logger.info("SnmpProvider initialisiert...");
     }
 
-    //----------------------------------------------------------
+
+    // --------------------------------------------------
     // Start
-    //----------------------------------------------------------
+    // --------------------------------------------------
 
     async start() {
 
-        if (this.running)
+        if (!this.options.enabled) {
             return;
+        }
 
-        if (!this.options.enabled)
+        if (this.running) {
             return;
+        }
 
-        this.running = true;
+        await super.start();
 
-        await this.scan();
+        if (
+            this.options.monitoring.enabled &&
+            this.printerRepository
+        ) {
 
-    }
+            this.monitorTimer = setInterval(
 
-    //----------------------------------------------------------
-    // Stop
-    //----------------------------------------------------------
+                () => this.monitorPrinters(),
 
-    async stop() {
+                this.options.monitoring.interval
 
-        this.running = false;
+            );
 
-    }
-
-    //----------------------------------------------------------
-    // Gesamten Scan starten
-    //----------------------------------------------------------
-
-    async scan() {
-
-        if (!this.running)
-            return;
-
-        for (const subnet of this.options.subnets) {
-
-            if (!this.running)
-                break;
-
-            await this.scanSubnet(subnet);
+            this.monitorTimer.unref?.();
 
         }
 
     }
 
-    //----------------------------------------------------------
-    // Subnetz scannen
-    //----------------------------------------------------------
+    // --------------------------------------------------
+    // Stop
+    // --------------------------------------------------
 
-    async scanSubnet(subnet) {
+    async stop() {
 
-        const batch = [];
+        if (this.monitorTimer) {
 
-        for (let host = 1; host < 255; host++) {
+            clearInterval(this.monitorTimer);
 
-            if (!this.running)
-                break;
+            this.monitorTimer = null;
 
-            const ip = `${subnet}.${host}`;
+        }
 
-            if (this.isExcluded(ip))
-                continue;
+        await super.stop();
 
-            batch.push(
+    }
 
-                this.scanHost(ip)
+    // --------------------------------------------------
+    // Discovery Scan
+    // --------------------------------------------------
 
-            );
+    async scan() {
 
-            if (
-                batch.length >=
-                this.options.concurrency
+        if (!this.running || !this.options.enabled) {
+            return [];
+        }
+
+        await super.scan();
+
+        const ips = this.getTargetIps();
+        //console.log(ips);
+        const discovered = [];
+
+        let index = 0;
+
+        const worker = async () => {
+
+            while (
+                this.running &&
+                index < ips.length
             ) {
 
-                await Promise.allSettled(batch);
+                const ip = ips[index++];
 
-                batch.length = 0;
+                try {
+
+                    const printer =
+                        await this.scanHost(ip); 
+
+
+                    if (printer) {
+
+                        discovered.push(printer);
+
+                        this.found(printer);
+
+                    }
+
+                } catch (error) {
+
+                    this.error(error);
+
+                }
+
+            }
+
+        };
+
+        const workers = [];
+
+        const count = Math.min(
+            this.options.concurrency,
+            ips.length
+        );
+
+        for (let i = 0; i < count; i++) {
+
+            workers.push(worker());
+
+        }
+
+        await Promise.all(workers); 
+        console.log(discovered);
+        return discovered;
+
+    }
+
+    // --------------------------------------------------
+    // IP-Adressen ermitteln
+    // -------------------------------------------------- 
+
+    getTargetIps() {
+
+        const addresses = new Set();
+
+        for (const subnet of this.options.subnets) {
+
+            for (const ip of this.expandSubnet(subnet)) {
+
+                addresses.add(ip);
 
             }
 
         }
 
-        if (batch.length) {
+        for (const ip of this.options.excludeIps) {
 
-            await Promise.allSettled(batch);
+            addresses.delete(ip);
 
         }
 
-    }
-
-    //----------------------------------------------------------
-    // IP ausschließen
-    //----------------------------------------------------------
-
-    isExcluded(ip) {
-
-        return this.options.excludeIps.includes(ip);
+        return [...addresses];
 
     }
 
-    //----------------------------------------------------------
-    // Einzelnen Host prüfen
-    //----------------------------------------------------------
+    // --------------------------------------------------
+    // IPv4 / CIDR
+    // --------------------------------------------------
+
+    expandSubnet(value) {
+
+        let cidr = String(value).trim();
+
+        // Unterstützt auch die bisherige
+        // Schreibweise 141.13.14 als /24.
+
+        if (!cidr.includes("/")) {
+
+            if (net.isIP(cidr) === 4) {
+                cidr += "/32";
+            } else {
+                cidr += ".0/24";
+            }
+
+        }
+
+        const [address, prefixValue] = cidr.split("/");
+
+        if (net.isIP(address) !== 4) {
+
+            throw new Error(
+                `Ungültiges SNMP-Netzwerk: ${cidr}`
+            );
+
+        }
+
+        const prefix = Number(prefixValue);
+
+        if (
+            !Number.isInteger(prefix) ||
+            prefix < 0 ||
+            prefix > 32
+        ) {
+
+            throw new Error(
+                `Ungültiger CIDR-Prefix: ${cidr}`
+            );
+
+        }
+
+        const parts = address.split(".").map(Number);
+
+        const number = (
+            parts[0] * 16777216 +
+            parts[1] * 65536 +
+            parts[2] * 256 +
+            parts[3]
+        );
+
+        const blockSize = 2 ** (32 - prefix);
+
+        const network =
+            Math.floor(number / blockSize) * blockSize;
+
+        const count = Math.min(
+            blockSize,
+            this.options.maxHosts
+        );
+
+        if (blockSize > this.options.maxHosts) {
+
+            throw new Error(
+                `SNMP-Netzwerk ${cidr} überschreitet maxHosts.`
+            );
+
+        }
+
+        const start =
+            prefix <= 30
+                ? network + 1
+                : network;
+
+        const end =
+            prefix <= 30
+                ? network + blockSize - 2
+                : network + blockSize - 1;
+
+        const result = [];
+
+        for (
+            let current = start;
+            current <= end && result.length < count;
+            current++
+        ) {
+
+            result.push([
+
+                Math.floor(current / 16777216) % 256,
+
+                Math.floor(current / 65536) % 256,
+
+                Math.floor(current / 256) % 256,
+
+                current % 256
+
+            ].join("."));
+
+        }
+
+        return result;
+
+    }
+
+    // --------------------------------------------------
+    // Einzelnen Drucker erkennen
+    // --------------------------------------------------
 
     async scanHost(ip) {
 
-        if (!this.running)
+        if (!this.running) {
             return null;
+        }
 
-        let session = null;
+        const session = this.client.createSession(ip);
 
         try {
 
-            session = this.createSession();
-
-            const info = await this.getPrinterInfo(
-
+            const system = await this.client.get(
                 session,
-                ip
+                [
 
+                    "1.3.6.1.2.1.1.1.0",
+
+                    "1.3.6.1.2.1.1.2.0",
+
+                    "1.3.6.1.2.1.1.5.0",
+
+                    "1.3.6.1.2.1.1.6.0"
+
+                ]
             );
 
-            if (!info)
-                return null;
+            const description = system[0] || "";
+            const objectId = system[1] || "";
+            const sysName = system[2] || "";
+            const location = system[3] || "";
 
-            const printer = {
+            if (
+                !description &&
+                !objectId &&
+                !sysName
+            ) {
+                return null;
+            }
+
+            const vendor = SnmpManufacturer.identify(
+                description,
+                objectId
+            );
+
+            const mibData = await this.readMibSafe(session);
+
+            // Nur Drucker übernehmen.
+            if (
+                !this.looksLikePrinter(
+                    description,
+                    objectId,
+                    sysName,
+                    mibData
+                )
+            ) {
+                return null;
+            }
+
+            const printerName =
+                mibData.name ||
+                sysName ||
+                `${vendor.manufacturer} ${ip}`.trim();
+
+            const now = new Date();
+
+            return {
+
+                id: `snmp-${ip}`,
+
+                name: printerName,
 
                 ip,
 
                 host: ip,
 
-                port: 631,
+                port: this.options.ippPort,
 
                 uri:
-                    `ipp://${ip}:631/ipp/print`,
+                    `ipp://${ip}:${this.options.ippPort}/ipp/print`,
 
                 protocol: "ipp",
 
-                name:
-                    info.name ||
-                    ip,
-
                 manufacturer:
-                    info.manufacturer ||
-                    "",
+                    vendor.manufacturer,
 
                 model:
-                    info.model ||
-                    "",
+                    vendor.model,
 
                 serial:
-                    info.serial ||
-                    "",
+                    mibData.serial || "",
 
-                location:
-                    info.location ||
-                    "",
+                location,
+
+                status:
+                    mibData.status || "UNKNOWN",
 
                 online: true,
+
+                busy:
+                    mibData.busy || false,
+
+                toner:
+                    mibData.toner || null,
+
+                paper:
+                    mibData.paper || null,
+
+                pagesPrinted: 0,
 
                 discovered: true,
 
@@ -218,300 +480,138 @@ class SnmpProvider extends DiscoveryProvider {
 
                     provider: "snmp",
 
-                    protocol: this.options.version,
+                    version: this.options.version,
 
-                    community:
-                        this.maskCommunity(),
+                    objectId,
 
-                    ...info
+                    description,
 
-                }
+                    sysName,
+
+                    ippVerified: false,
+
+                    snmp: {
+
+                        status: mibData.status,
+
+                        alerts: mibData.alerts,
+
+                        counters: mibData.counters,
+
+                        hasErrors: mibData.hasErrors,
+
+                        updatedAt: now
+
+                    },
+
+                    firstSeen: now,
+
+                    lastSeen: now
+
+                },
+
+               
+
+                lastSeen: now,
+
+                lastUpdate: now
 
             };
 
-            this.emit(
+        } catch (error) {
 
-                "printer",
+            if (!this.isTimeoutError(error)) {
 
-                printer
+                this.emit("hostError", {
 
-            );
+                    ip,
 
-            return printer;
+                    message: error.message
 
-        }
-        catch (err) {
-
-            // SNMP timeout ist bei einem Netzwerkscan normal
-            if (!this.isTimeoutError(err)) {
-
-                this.emit(
-
-                    "error",
-
-                    {
-
-                        ip,
-
-                        error: err
-
-                    }
-
-                );
+                });
 
             }
 
             return null;
 
-        }
-        finally {
+        } finally {
 
-            if (session) {
-
-                try {
-
-                    session.close();
-
-                }
-                catch (err) {
-
-                }
-
-            }
+            this.client.close(session);
 
         }
 
     }
 
-    //----------------------------------------------------------
-    // SNMP Session erzeugen
-    //----------------------------------------------------------
+    // --------------------------------------------------
+    // Printer-MIB sicher auslesen
+    // --------------------------------------------------
 
-    createSession() {
+    async readMibSafe(session) {
 
-        const options = {
+        try {
 
-            port:
-                this.options.port,
+            return await this.mib.read(session);
 
-            timeout:
-                this.options.timeout,
+        } catch (error) {
 
-            retries:
-                this.options.retries,
+            return {
 
-            transport:
-                "udp4"
+                status: "UNKNOWN",
 
-        };
+                busy: false,
 
-        if (this.options.version === "1") {
+                toner: null,
 
-            return snmp.createSession(
+                paper: null,
 
-                "0.0.0.0",
+                alerts: [],
 
-                this.options.community,
+                counters: [],
 
-                {
+                hasErrors: false,
 
-                    ...options,
+                name: "",
 
-                    version:
-                        snmp.Version1
+                serial: ""
 
-                }
-
-            );
+            };
 
         }
 
-        return snmp.createSession(
-
-            "0.0.0.0",
-
-            this.options.community,
-
-            {
-
-                ...options,
-
-                version:
-                    snmp.Version2c
-
-            }
-
-        );
-
     }
 
-    //----------------------------------------------------------
-    // Druckerinformationen lesen
-    //----------------------------------------------------------
+    // --------------------------------------------------
+    // Druckererkennung
+    // --------------------------------------------------
 
-    async getPrinterInfo(session, ip) {
+    looksLikePrinter(
+        description,
+        objectId,
+        sysName,
+        mibData
+    ) {
 
-        const oids = [
-
-            "1.3.6.1.2.1.1.1.0", // sysDescr
-            "1.3.6.1.2.1.1.2.0", // sysObjectID
-            "1.3.6.1.2.1.1.5.0", // sysName
-            "1.3.6.1.2.1.1.6.0"  // sysLocation
-
-        ];
-
-        const result = await this.get(
-
-            session,
-            ip,
-            oids
-
-        );
-
-        if (!result)
-            return null;
-
-        const info = {
-
-            name:
-                result["1.3.6.1.2.1.1.5.0"],
-
-            description:
-                result["1.3.6.1.2.1.1.1.0"],
-
-            objectId:
-                result["1.3.6.1.2.1.1.2.0"],
-
-            location:
-                result["1.3.6.1.2.1.1.6.0"]
-
-        };
-
-        //------------------------------------------------------
-        // Nur Geräte akzeptieren, die nach Drucker aussehen
-        //------------------------------------------------------
-
-        if (!this.looksLikePrinter(info))
-            return null;
-
-        //------------------------------------------------------
-        // Hersteller / Modell ermitteln
-        //------------------------------------------------------
-
-        const parsed =
-            this.parseDescription(
-
-                info.description
-
-            );
-
-        return {
-
-            ...info,
-
-            manufacturer:
-                parsed.manufacturer,
-
-            model:
-                parsed.model
-
-        };
-
-    }
-
-    //----------------------------------------------------------
-    // SNMP GET
-    //----------------------------------------------------------
-
-    get(session, ip, oids) {
-
-        return new Promise((resolve, reject) => {
-
-            // Die Session muss für den Zielhost erzeugt werden.
-            session.target = ip;
-
-            session.get(
-
-                oids,
-
-                (error, varbinds) => {
-
-                    if (error)
-                        return reject(error);
-
-                    const result = {};
-
-                    for (const vb of varbinds) {
-
-                        if (
-                            snmp.isVarbindError(vb)
-                        ) {
-
-                            continue;
-
-                        }
-
-                        result[vb.oid] =
-                            this.varbindValue(
-
-                                vb.value
-
-                            );
-
-                    }
-
-                    resolve(result);
-
-                }
-
-            );
-
-        });
-
-    }
-
-    //----------------------------------------------------------
-    // Varbind normalisieren
-    //----------------------------------------------------------
-
-    varbindValue(value) {
-
-        if (Buffer.isBuffer(value)) {
-
-            return value.toString();
-
+        if (
+            mibData.name ||
+            mibData.serial
+        ) {
+            return true;
         }
-
-        return value;
-
-    }
-
-    //----------------------------------------------------------
-    // Drucker erkennen
-    //----------------------------------------------------------
-
-    looksLikePrinter(info) {
 
         const text = [
 
-            info.name,
+            description,
 
-            info.description,
+            objectId,
 
-            info.objectId
+            sysName
 
-        ]
-
-        .filter(Boolean)
-
-        .join(" ")
-
-        .toLowerCase();
+        ].join(" ").toLowerCase();
 
         const keywords = [
 
             "printer",
-            "print",
+            "printing",
             "laserjet",
             "officejet",
             "deskjet",
@@ -524,131 +624,230 @@ class SnmpProvider extends DiscoveryProvider {
             "xerox",
             "lexmark",
             "konica",
-            "sharp",
-            "oki"
+            "oki",
+            "imageclass",
+            "imageclass",
+            "imagerunner",
+            "workcentre",
+            "bizhub",
+            "taskalfa"
 
         ];
 
         return keywords.some(
-
             keyword => text.includes(keyword)
-
         );
 
     }
 
-    //----------------------------------------------------------
-    // Hersteller / Modell
-    //----------------------------------------------------------
+    // --------------------------------------------------
+    // Bekannte Drucker überwachen
+    // --------------------------------------------------
 
-    parseDescription(description) {
+    async monitorPrinters() {
 
-        if (!description) {
-
-            return {
-
-                manufacturer: "",
-
-                model: ""
-
-            };
-
+        if (!this.running || !this.printerRepository) {
+            return;
         }
 
-        const value =
-            String(description);
+        try {
 
-        const manufacturers = [
+            const printers =
+                await this.printerRepository.all();
 
-            "HP",
+            const knownPrinters = printers.filter(printer => {
 
-            "Hewlett-Packard",
+                const discovery =
+                    printer.discovery || {};
 
-            "Brother",
-
-            "Canon",
-
-            "Epson",
-
-            "Kyocera",
-
-            "Ricoh",
-
-            "Xerox",
-
-            "Lexmark",
-
-            "Konica Minolta",
-
-            "Sharp",
-
-            "OKI"
-
-        ];
-
-        for (const manufacturer of manufacturers) {
-
-            if (
-                value
-                    .toLowerCase()
-                    .includes(
-                        manufacturer.toLowerCase()
+                return (
+                    printer.ip &&
+                    (
+                        discovery.provider === "snmp" ||
+                        discovery.protocol === "snmp"
                     )
+                );
+
+            });
+
+            const batchSize =
+                this.options.concurrency;
+
+            for (
+                let i = 0;
+                i < knownPrinters.length;
+                i += batchSize
             ) {
 
-                return {
+                if (!this.running) {
+                    break;
+                }
 
-                    manufacturer,
+                const batch = knownPrinters.slice(
+                    i,
+                    i + batchSize
+                );
 
-                    model: value
+                await Promise.allSettled(
 
-                };
+                    batch.map(printer =>
+                        this.refreshPrinter(printer)
+                    )
+
+                );
 
             }
 
+        } catch (error) {
+
+            this.error(error);
+
         }
 
-        return {
-
-            manufacturer: "",
-
-            model: value
-
-        };
-
     }
 
-    //----------------------------------------------------------
-    // Community nicht in Logs ausgeben
-    //----------------------------------------------------------
+    // --------------------------------------------------
+    // Einzelnen Drucker aktualisieren
+    // --------------------------------------------------
 
-    maskCommunity() {
+    async refreshPrinter(printer) {
 
-        if (!this.options.community)
+        const session = this.client.createSession(
+            printer.ip
+        );
+
+        try {
+
+            const mibData =
+                await this.mib.read(session);
+
+            const now = new Date();
+
+            const telemetry = {
+
+                online: true,
+
+                status: mibData.status,
+
+                busy: mibData.busy,
+
+                toner: mibData.toner,
+
+                paper: mibData.paper,
+
+                serial: mibData.serial,
+
+                lastSeen: now,
+
+                lastUpdate: now,
+
+                discovery: {
+
+                    ...(printer.discovery || {}),
+
+                    provider: "snmp",
+
+                    lastSeen: now,
+
+                    snmp: {
+
+                        status: mibData.status,
+
+                        alerts: mibData.alerts,
+
+                        counters: mibData.counters,
+
+                        hasErrors: mibData.hasErrors,
+
+                        updatedAt: now
+
+                    }
+                }
+
+            };
+
+            if (this.printerRepository.updateSnmpTelemetry) {
+
+                await this.printerRepository.updateSnmpTelemetry(
+                    printer.id,
+                    telemetry
+                );
+
+            } else {
+
+                await this.printerRepository.update(
+                    printer.id,
+                    telemetry
+                );
+
+            }
+
+            this.emit("telemetry", {
+
+                printerId: printer.id,
+
+                telemetry
+
+            });
+
+            return telemetry;
+
+        } catch (error) {
+
+            if (this.isTimeoutError(error)) {
+
+                await this.printerRepository.update(
+                    printer.id,
+                    {
+
+                        online: false,
+
+                        status: "OFFLINE",
+
+                        busy: false,
+
+                        lastUpdate: new Date()
+
+                    }
+                );
+
+            } else {
+
+                this.emit("hostError", {
+
+                    ip: printer.ip,
+
+                    message: error.message
+
+                });
+
+            }
+
             return null;
 
-        return "***";
+        } finally {
+
+            this.client.close(session);
+
+        }
 
     }
 
-    //----------------------------------------------------------
+    // --------------------------------------------------
     // Timeout erkennen
-    //----------------------------------------------------------
+    // --------------------------------------------------
 
     isTimeoutError(error) {
 
-        if (!error)
-            return false;
-
-        const text =
-            String(error.message || error)
-                .toLowerCase();
+        const message = String(
+            error?.message || error || ""
+        ).toLowerCase();
 
         return (
 
-            text.includes("timeout") ||
+            message.includes("timeout") ||
 
-            text.includes("timed out")
+            message.includes("timed out")
 
         );
 

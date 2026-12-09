@@ -6,6 +6,7 @@ const JobModel = require("./JobModel");
 const UserModel = require("./UserModel");
 const QueuePrinterModel = require("./QueuePrinterModel");
 const PrintAppClientModel = require("./PrintAppClientModel");
+;
 
 module.exports = function initModels(sequelize) { 
 
@@ -16,87 +17,127 @@ module.exports = function initModels(sequelize) {
     const QueuePrinter = QueuePrinterModel(sequelize);
     const PrintAppClient = PrintAppClientModel(sequelize);
 
-    /*
+    //
     // Beziehungen
     //
 
-    Printer.hasOne(
+    // ---------------------------------------------------------
+    // Queue <-> Printer
+    // Many-to-Many über QueuePrinter
+    // ---------------------------------------------------------
 
-        Queue,
+    Queue.belongsToMany(Printer, {
 
-        {
+        through: QueuePrinter,
 
-            foreignKey: "printerId",
+        foreignKey: "queueId",
 
-            as: "queue"
+        otherKey: "printerId",
 
-        }
+        as: "printers"
 
-    );
+    });
 
-    Queue.belongsTo(
 
-        Printer,
+    Printer.belongsToMany(Queue, {
 
-        {
+        through: QueuePrinter,
 
-            foreignKey: "printerId"
+        foreignKey: "printerId",
 
-        }
+        otherKey: "queueId",
 
-    );
+        as: "queues"
 
-    Printer.hasMany(
+    });
 
-        Job,
 
-        {
+    // ---------------------------------------------------------
+    // QueuePrinter -> Queue
+    // ---------------------------------------------------------
 
-            foreignKey: "printerId",
+    QueuePrinter.belongsTo(Queue, {
 
-            as: "jobs"
+        foreignKey: "queueId",
 
-        }
+        as: "queue"
 
-    );
+    });
 
-    Job.belongsTo(
 
-        Printer,
+    Queue.hasMany(QueuePrinter, {
 
-        {
+        foreignKey: "queueId",
 
-            foreignKey: "printerId"
+        as: "printerAssignments"
 
-        }
+    });
 
-    );
 
-    Queue.hasMany(
+    // ---------------------------------------------------------
+    // QueuePrinter -> Printer
+    // ---------------------------------------------------------
 
-        Job,
+    QueuePrinter.belongsTo(Printer, {
 
-        {
+        foreignKey: "printerId",
 
-            foreignKey: "queueId",
+        as: "printer"
 
-            as: "jobs"
+    });
 
-        }
 
-    );
+    Printer.hasMany(QueuePrinter, {
 
-    Job.belongsTo(
+        foreignKey: "printerId",
 
-        Queue,
+        as: "queueAssignments"
 
-        {
+    });
 
-            foreignKey: "queueId"
 
-        }
+    // ---------------------------------------------------------
+    // Queue -> Job
+    // ---------------------------------------------------------
 
-    );*/
+    Queue.hasMany(Job, {
+
+        foreignKey: "queueId",
+
+        as: "jobs"
+
+    });
+
+
+    Job.belongsTo(Queue, {
+
+        foreignKey: "queueId",
+
+        as: "queue"
+
+    });
+
+
+    // ---------------------------------------------------------
+    // Printer -> Job
+    // ---------------------------------------------------------
+
+    Printer.hasMany(Job, {
+
+        foreignKey: "printerId",
+
+        as: "jobs"
+
+    });
+
+
+    Job.belongsTo(Printer, {
+
+        foreignKey: "printerId",
+
+        as: "printer"
+
+    });
 
     return {
 

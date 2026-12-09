@@ -118,7 +118,7 @@ class PrinterRepository extends SequelizeRepository {
     async upsertDiscovery(printer) {
         //console.log(printer.status);
         //console.log(statusFields);
-        console.log(printer);
+        //console.log(printer);
         let entity = null;
        
 
@@ -150,6 +150,32 @@ class PrinterRepository extends SequelizeRepository {
             discovered: true
         };*/
 
+        const existingDiscovery =
+            entity.discovery || {};
+        //console.log(existingDiscovery);
+        const incomingDiscovery =
+            printer.discovery || {};
+
+        const providers = [
+
+            ...new Set([
+
+                ...(existingDiscovery.providers || []),
+
+                ...(existingDiscovery.provider
+                    ? [existingDiscovery.provider]
+                    : []),
+
+                ...(incomingDiscovery.providers || []),
+
+                ...(incomingDiscovery.provider
+                    ? [incomingDiscovery.provider]
+                    : [])
+
+            ])
+
+        ];
+
        
 
         if (entity) {
@@ -157,17 +183,27 @@ class PrinterRepository extends SequelizeRepository {
 
             try {
                 //await this.update(entity.id, {
-                const result = await entity.update(printer);
-                /*const result = await entity.update({
+                //const result = await entity.update(printer);
+                const result = await entity.update({
                     ...printer,
+                    discovery: {
+
+                        ...existingDiscovery,
+
+                        ...incomingDiscovery,
+
+                        providers
+
+                    },
                     online: true,
                     lastSeen: new Date(),
-                    lastUpdate: new Date()
+                    lastUpdate: new Date() 
         
-                });*/
+                });
+
                 //console.log(result);
                 logger.info(`Printer ${entity.name} ${printer.uri} updated....`);
-                //console.dir(entity).toJSON());
+                //console.log(entity.toJSON());
 
                 return entity;
             }
@@ -203,6 +239,20 @@ class PrinterRepository extends SequelizeRepository {
     //----------------------------------------------------------
 
     async findAll() {
+
+        return this.model.findAll({
+
+            order: [
+
+                ["name", "DESC"]
+
+            ]
+
+        });
+
+    }
+
+    async all() {
 
         return this.model.findAll({
 
@@ -271,6 +321,53 @@ class PrinterRepository extends SequelizeRepository {
                  status: "PRINTING"
             }
         });
+
+    }
+    //----------------------------------------------------------
+    async updateSnmpTelemetry(id, telemetry = {}) {
+
+        const printer = await this.get(id);
+
+        if (!printer) {
+            return null;
+        }
+
+        const currentDiscovery = printer.discovery || {};
+
+        const discovery = {
+
+            ...currentDiscovery,
+
+            provider: "snmp",
+
+            protocol: "snmp",
+
+            lastSeen: telemetry.lastSeen || new Date(),
+
+            snmp: {
+
+                ...(currentDiscovery.snmp || {}),
+
+                ...(telemetry.snmp || {})
+
+            }
+
+        };
+
+        const values = {
+
+            ...telemetry,
+
+            discovery
+
+        };
+
+        // SNMP-Daten werden innerhalb des JSON-Feldes
+        // discovery gespeichert.
+
+        delete values.snmp;
+
+        return this.update(id, values);
 
     }
 

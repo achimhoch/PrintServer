@@ -79,7 +79,7 @@ module.exports = (sequelize) => {
 
             model: {
 
-                type: DataTypes.STRING(100)
+                type: DataTypes.STRING(255)
 
             },
 

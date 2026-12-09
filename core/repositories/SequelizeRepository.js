@@ -109,6 +109,28 @@ class SequelizeRepository extends Repository {
 
     }
 
+    async add(values, options = {}) {
+         return this.model.create(
+
+            values,
+
+            options
+
+        );
+    }
+
+    async get(id) {
+
+         return this.findById(id);
+
+    }
+
+    async has(where) {
+
+        return this.exists(where);
+
+    }
+
     //----------------------------------------------------------
     // Bulk Create
     //----------------------------------------------------------
@@ -196,6 +218,12 @@ class SequelizeRepository extends Repository {
         await entity.destroy();
 
         return true;
+
+    }
+
+    async remove(id) {
+
+        return this.delete(id);
 
     }
 

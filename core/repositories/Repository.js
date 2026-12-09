@@ -12,7 +12,7 @@ class Repository {
     // Allgemein
     //----------------------------------------------------------
 
-    async findAll() {
+    async findAll(options = {}) {
 
         throw new Error(
 
@@ -74,7 +74,7 @@ class Repository {
     // Schreiben
     //----------------------------------------------------------
 
-    async create(values) {
+    async create(values, options = {}) {
 
         throw new Error(
 
@@ -86,7 +86,7 @@ class Repository {
 
     //----------------------------------------------------------
 
-    async update(id, values) {
+    async update(id, values, options = {}) {
 
         throw new Error(
 
@@ -122,12 +122,44 @@ class Repository {
 
     //----------------------------------------------------------
 
+    async remove(id) {
+
+        throw new Error(
+
+            `${this.name}.remove() not implemented.`
+
+        );
+
+    }
+
+    //----------------------------------------------------------
+
     async deleteWhere(where) {
 
         throw new Error(
 
             `${this.name}.deleteWhere() not implemented.`
 
+        );
+
+    }
+
+    //-----------------------------------------------------------
+
+    async get(id) {
+
+        throw new Error(
+            `${this.name}.get() not implemented.`
+        );
+
+    }
+
+    //-----------------------------------------------------------
+
+    async has(where) {
+
+        throw new Error(
+            `${this.name}.has() not implemented.`
         );
 
     }

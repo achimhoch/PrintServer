@@ -29,6 +29,8 @@ class IppScanProvider extends DiscoveryProvider {
 
             networks: [],
 
+            netmask: "23",
+
             excludeIps: [],
 
             excludeRanges: [],
@@ -86,7 +88,7 @@ class IppScanProvider extends DiscoveryProvider {
 
     //----------------------------------------------------------
     // Gesamten Scan starten
-    //----------------------------------------------------------
+    //---------------------------------------------------------- 
 
     async scan() {
 
@@ -125,12 +127,14 @@ class IppScanProvider extends DiscoveryProvider {
     //----------------------------------------------------------
 
     async scanNetwork(subnet) {
+        //const hosts = null;
         //const hosts = this.expandCIDR(cidr);
+       
         const results = [];
         const batch = [];
 
         //console.log(hosts);
-        for (let host = 1; host < 255; host++) {
+        for (let host = 1; host < 510; host++) {
             if(!this.running)
                 break;
 

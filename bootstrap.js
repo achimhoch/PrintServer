@@ -58,6 +58,7 @@ const ProviderRegistry = require("./core/discovery/ProviderRegistry");
 //const MdnsProvider = require("./core/discovery/providers/MdnsProvider");
 const IppScanProvider = require("./core/discovery/providers/IppScanProvider");
 //const StaticProvider = require("./core/discovery/providers/StaticProvider");
+const SnmpProvider = require("./core/discovery/providers/SnmpProvider");
 
 //----------------------------------------------------------
 // Driver
@@ -206,13 +207,13 @@ class Bootstrap {
 
         );
 
-        this.printAppManager = new PrintAppManager(this.printAppService);
+        this.printAppManager = new PrintAppManager(this.printAppService); 
 
         this.printStreamManager = new PrintStreamManager({
             spoolDirectory: "/var/spool/printserver/printapp",
             maxJobSize: 100 * 1024 * 1024,
             maxChunkSize: 64 * 1024,
-            authorizeQueue: async ({ userId, clientId, queueId }) => {
+            authorizeQueue: async ({ userId, queueId }) => {
                 return this.queueManager.canPrint(userId, queueId);
             },
             submitSpool: async spool => {
@@ -290,6 +291,15 @@ class Bootstrap {
             )
 
         );*/
+
+        this.discovery.register(
+            new SnmpProvider(
+                config.get("discovery.snmp"),
+                {
+                    printerRepository: this.printerRepository
+                }
+            )
+        );
 
          await this.discovery.initialize(); 
 

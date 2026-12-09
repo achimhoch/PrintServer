@@ -1,6 +1,6 @@
 "use strict";
 
-const { op } = require("sequelize");
+const { Op } = require("sequelize");
 
 const SequelizeRepository = require("./SequelizeRepository");
 
@@ -20,7 +20,11 @@ class JobRepository extends SequelizeRepository {
 
         return this.find({
 
+            where: {
+
             printerId
+
+            }
 
         });
 
@@ -34,7 +38,7 @@ class JobRepository extends SequelizeRepository {
 
         return this.find({
 
-            queueId
+            where: { queueId }
 
         });
 
@@ -48,7 +52,7 @@ class JobRepository extends SequelizeRepository {
 
         return this.find({
 
-            owner
+            where: { owner }
 
         });
 
@@ -62,7 +66,7 @@ class JobRepository extends SequelizeRepository {
 
         return this.find({
 
-            status
+            where: { status }
 
         });
 
@@ -102,7 +106,7 @@ class JobRepository extends SequelizeRepository {
 
         return this.find({
 
-            status: "PRINTING"
+           where: { status: "PRINTING" }
 
         });
 
@@ -150,7 +154,7 @@ class JobRepository extends SequelizeRepository {
 
         return this.find({
 
-            status: "ERROR"
+            where: { status: "ERROR" }
 
         });
 
@@ -164,7 +168,7 @@ class JobRepository extends SequelizeRepository {
 
         return this.find({
 
-            status: "CANCELLED"
+            where: { status: "CANCELLED" }
 
         });
 
@@ -238,7 +242,7 @@ class JobRepository extends SequelizeRepository {
     //----------------------------------------------------------
 
     async all(option) {
-        return this.model.findAll({option});
+        return this.model.findAll(option);
     }
 
     //----------------------------------------------------------
@@ -253,7 +257,7 @@ class JobRepository extends SequelizeRepository {
                 await this.count(),
 
             queued:
-                await this.model.count({
+                await this.model.count({ 
 
                     where: {
 

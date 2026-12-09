@@ -2,249 +2,318 @@
 
 class QueueManager {
 
-    constructor(service, eventBus) {
+    constructor(service, eventBus = null, options = {}) {
+
+        if (!service) {
+            throw new Error("QueueManager: QueueService fehlt");
+        }
 
         this.service = service;
         this.eventBus = eventBus;
+        this.options = options;
 
     }
 
-    //----------------------------------------------------------
-    // Queue anlegen
-    //----------------------------------------------------------
+    // ---------------------------------------------------------
+    // Hilfsfunktionen
+    // ---------------------------------------------------------
 
-    async create(queue) {
+    toPlain(queue) {
 
-        const existing = await this.service.findByPrinter(queue.printerId); 
+        if (!queue) {
+            return null;
+        }
 
-        if (existing)
-            return existing;
-
-        const saved = await this.service.create(queue); 
-
-        this.eventBus.publish(
-            "queueCreated",
-            saved
-        );
-
-        return saved;
+        return typeof queue.get === "function"
+            ? queue.get({ plain: true })
+            : queue;
 
     }
 
-    //----------------------------------------------------------
-    // Queue entfernen
-    //----------------------------------------------------------
+    getRepository() {
+
+        if (!this.service.repository) {
+            throw new Error("QueueService besitzt kein Repository");
+        }
+
+        return this.service.repository;
+
+    }
+
+    getQueueModel() {
+
+        return this.getRepository().model;
+
+    }
+
+    getModels() {
+
+        return this.getRepository().models;
+
+    }
+
+    async publish(event, payload) {
+
+        if (!this.eventBus) {
+            return;
+        }
+
+        if (typeof this.eventBus.publish === "function") {
+            await this.eventBus.publish(event, payload);
+            return;
+        }
+
+        if (typeof this.eventBus.emit === "function") {
+            this.eventBus.emit(event, payload);
+        }
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue erstellen
+    // ---------------------------------------------------------
+
+    async create(data = {}) {
+
+        if (!data.name) {
+            throw new Error("Queue-Name fehlt");
+        }
+
+        const printerIds = Array.isArray(data.printerIds)
+            ? data.printerIds
+            : [];
+
+        const queueData = { ...data };
+
+        delete queueData.printerIds;
+
+        const queue = await this.service.create(queueData);
+
+        if (!queue) {
+            throw new Error("Queue konnte nicht erstellt werden");
+        }
+
+        // Druckerzuordnungen herstellen.
+
+        for (const printerId of printerIds) {
+
+            await this.addPrinter(queue.id, printerId);
+
+        }
+
+        const result = await this.getWithPrinters(queue.id);
+
+        await this.publish("queue:created", result);
+
+        return result;
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue aktualisieren
+    // ---------------------------------------------------------
+
+    async update(id, data = {}) {
+
+        const printerIds = data.printerIds;
+
+        const queueData = { ...data };
+
+        delete queueData.printerIds;
+
+        const queue = await this.service.update(id, queueData);
+
+        if (!queue) {
+            throw new Error("Queue nicht gefunden");
+        }
+
+        // Druckerzuordnungen ersetzen, falls angegeben.
+
+        if (Array.isArray(printerIds)) {
+
+            const current = await this.getWithPrinters(id);
+
+            for (const printer of current.printers || []) {
+
+                await this.removePrinter(id, printer.id);
+
+            }
+
+            for (const printerId of printerIds) {
+
+                await this.addPrinter(id, printerId);
+
+            }
+
+        }
+
+        const result = await this.getWithPrinters(id);
+
+        await this.publish("queue:updated", result);
+
+        return result;
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue löschen
+    // ---------------------------------------------------------
 
     async remove(id) {
 
-        const queue =
-            await this.service.get(id);
+        const queue = await this.getWithPrinters(id);
 
-        if (!queue)
-            return false;
-
-        await this.service.remove(id);
-
-        this.eventBus.publish(
-            "queueRemoved",
-            queue
-        );
-
-        return true;
-
-    }
-
-    //----------------------------------------------------------
-    // Queue aktualisieren
-    //----------------------------------------------------------
-
-    async update(id, values) {
-
-        const queue =
-            await this.service.update(
-                id,
-                values
-            );
-
-        if (!queue)
-            return null;
-
-        this.eventBus.publish(
-            "queueUpdated",
-            queue
-        );
-
-        return queue;
-
-    }
-
-    //----------------------------------------------------------
-    // Queue pausieren
-    //----------------------------------------------------------
-
-    async pause(id) {
-
-        const queue =
-            await this.service.update(
-
-                id,
-
-                {
-                    paused: true,
-                    status: "PAUSED"
-                }
-
-            );
-
-        if (!queue)
-            return null;
-
-        this.eventBus.publish(
-            "queuePaused",
-            queue
-        );
-
-        return queue;
-
-    }
-
-    //----------------------------------------------------------
-    // Queue fortsetzen
-    //----------------------------------------------------------
-
-    async resume(id) {
-
-        const queue =
-            await this.service.update(
-
-                id,
-
-                {
-                    paused: false,
-                    status: "READY"
-                }
-
-            );
-
-        if (!queue)
-            return null;
-
-        this.eventBus.publish(
-            "queueResumed",
-            queue
-        );
-
-        return queue;
-
-    }
-
-    //----------------------------------------------------------
-    // Queue aktivieren
-    //----------------------------------------------------------
-
-    async enable(id) {
-
-        const queue =
-            await this.service.update(
-
-                id,
-
-                {
-                    enabled: true
-                }
-
-            );
-
-        if (!queue)
-            return null;
-
-        this.eventBus.publish(
-            "queueEnabled",
-            queue
-        );
-
-        return queue;
-
-    }
-
-    //----------------------------------------------------------
-    // Queue deaktivieren
-    //----------------------------------------------------------
-
-    async disable(id) {
-
-        const queue =
-            await this.service.update(
-
-                id,
-
-                {
-                    enabled: false
-                }
-
-            );
-
-        if (!queue)
-            return null;
-
-        this.eventBus.publish(
-            "queueDisabled",
-            queue
-        );
-
-        return queue;
-
-    }
-
-    //----------------------------------------------------------
-    // Aktiven Job setzen
-    //----------------------------------------------------------
-
-    async setActiveJob(queueId, jobId) {
-
-        return this.update(
-
-            queueId,
-
-            {
-                processing: true,
-                activeJobId: jobId,
-                lastJobStarted: new Date()
-            }
-
-        );
-
-    }
-
-    //----------------------------------------------------------
-    // Aktiven Job löschen
-    //----------------------------------------------------------
-
-    async clearActiveJob(queueId) { 
-
-        return this.update(
-
-            queueId,
-
-            {
-                processing: false,
-                activeJobId: null,
-                lastJobFinished: new Date()
-            }
-
-        );
-
-    }
-
-    //----------------------------------------------------------
-    //Benutzerberechtigungen prüfen
-    //----------------------------------------------------------
-    async isUserAssigned(userId, queueId) {
-        if (userId === null || userId === undefined) {
+        if (!queue) {
             return false;
         }
 
-        if (queueId === null || queueId === undefined) {
+        // Zuordnungen vor dem Löschen entfernen.
+
+        for (const printer of queue.printers || []) {
+
+            await this.removePrinter(id, printer.id);
+
+        }
+
+        const result = await this.service.remove(id);
+
+        await this.publish("queue:removed", {
+            id
+        });
+
+        return result;
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue anhand ID laden
+    // ---------------------------------------------------------
+
+    async get(id) {
+
+        return this.service.get(id);
+
+    }
+
+    async getWithPrinters(queueId) {
+
+        const repository = this.getRepository();
+
+        if (typeof repository.findWithPrinters === "function") {
+
+            const queue = await repository.findWithPrinters(queueId);
+
+            return this.toPlain(queue);
+
+        }
+
+        const Queue = this.getQueueModel();
+        const models = this.getModels();
+
+        if (!models?.Printer) {
+            throw new Error("Printer-Modell fehlt im Repository");
+        }
+
+        const queue = await Queue.findByPk(queueId, {
+
+            include: [{
+                model: models.Printer,
+                as: "printers",
+                through: {
+                    attributes: []
+                }
+            }]
+
+        });
+
+        return this.toPlain(queue);
+
+    }
+
+    // ---------------------------------------------------------
+    // Alle Queues
+    // ---------------------------------------------------------
+
+    async all(options = {}) {
+
+        return this.service.all
+            ? this.service.all(options)
+            : this.service.getAll(options);
+
+    }
+
+    // Kompatibilität mit bisherigem Aufruf
+
+    async All(options = {}) {
+
+        return this.all(options);
+
+    }
+
+    // ---------------------------------------------------------
+    // Benutzer-Queue laden
+    // ---------------------------------------------------------
+
+    async getUserQueueWithPrinters(userId) {
+
+        if (!userId) {
+            throw new Error("UserId fehlt");
+        }
+
+        const repository = this.getRepository();
+
+        let queue;
+
+        if (typeof repository.findByUserWithPrinters === "function") {
+
+            queue = await repository.findByUserWithPrinters(
+                String(userId)
+            );
+
+        } else {
+
+            const Queue = this.getQueueModel();
+            const models = this.getModels();
+
+            if (!models?.Printer) {
+                throw new Error("Printer-Modell fehlt im Repository");
+            }
+
+            queue = await Queue.findOne({
+
+                where: {
+                    userId: String(userId)
+                },
+
+                include: [{
+                    model: models.Printer,
+                    as: "printers",
+                    through: {
+                        attributes: []
+                    }
+                }]
+
+            });
+
+        }
+
+        if (!queue) {
+            throw new Error(
+                `Keine Queue für Benutzer ${userId} gefunden`
+            );
+        }
+
+        return this.toPlain(queue);
+
+    }
+
+    // ---------------------------------------------------------
+    // Prüfen, ob Benutzer einer Queue zugeordnet ist
+    // ---------------------------------------------------------
+
+    async isUserAssigned(userId, queueId) {
+
+        if (!userId || !queueId) {
             return false;
         }
 
@@ -254,92 +323,376 @@ class QueueManager {
             return false;
         }
 
-        const data = typeof queue.get === "function"
-            ? queue.get({ plain: true })
-            : queue;
+        const data = this.toPlain(queue);
 
-        if (data.userId !== null && data.userId !== undefined && String(data.userId) === String(userId)) {
-            return true;
-        }
+        return String(data.userId) === String(userId);
 
-        if (Array.isArray(data.userIds)) {
-            return data.userIds.some(id => String(id) === String(userId));
-        }
-
-        return false;
     }
+
+    // ---------------------------------------------------------
+    // Prüfen, ob Benutzer drucken darf
+    // ---------------------------------------------------------
 
     async canPrint(userId, queueId) {
-        const assigned = await this.isUserAssigned(userId, queueId);
 
-        if (!assigned)
+        if (!await this.isUserAssigned(userId, queueId)) {
             return false;
+        }
 
-        const queue = await this.service.get(queueId);
+        const queue = this.toPlain(
+            await this.service.get(queueId)
+        );
 
-        if (!queue) 
+        if (!queue) {
             return false;
+        }
 
-        const data = typeof queue.get === "function"
-            ? queue.get({ plain: true })
-            : queue;
-
-        if (data.enabled === false) 
+        if (queue.enabled !== true) {
             return false;
+        }
 
-        if (data.paused === true)
-            return false
-        if (data.status === "PAUSED")
+        if (queue.paused === true) {
             return false;
+        }
+
+        if (queue.status === "PAUSED") {
+            return false;
+        }
 
         return true;
-    }
-
-    //----------------------------------------------------------
-    // Queue abrufen
-    //----------------------------------------------------------
-
-    async get(id) {
-
-        return this.service.get(id);
 
     }
 
-    //----------------------------------------------------------
-    // Alle Queues
-    //----------------------------------------------------------
+    // ---------------------------------------------------------
+    // Prüfen, ob Drucker zur Benutzer-Queue gehört
+    // ---------------------------------------------------------
 
-    async All() {
+    async canPrintToPrinter(userId, printerId) {
 
-        return this.service.all(); 
+        if (!userId || !printerId) {
+            return false;
+        }
+
+        let queue;
+
+        try {
+
+            queue = await this.getUserQueueWithPrinters(userId);
+
+        } catch (_) {
+
+            return false;
+
+        }
+
+        if (!this.isQueueAvailable(queue)) {
+            return false;
+        }
+
+        const printer = (queue.printers || []).find(item => {
+
+            return String(item.id) === String(printerId);
+
+        });
+
+        if (!printer) {
+            return false;
+        }
+
+        if (printer.enabled === false) {
+            return false;
+        }
+
+        return true;
 
     }
 
-    //----------------------------------------------------------
-    // Existenz prüfen
-    //----------------------------------------------------------
+    // ---------------------------------------------------------
+    // Druckberechtigung für PrintStreamManager
+    // ---------------------------------------------------------
 
-    async exists(id) {
+    async authorizePrinter(userId, printerId) {
 
-        return this.service.exists(id);
+        if (!userId || !printerId) {
+            throw new Error("Benutzer oder Drucker fehlt");
+        }
+
+        const queue = await this.getUserQueueWithPrinters(userId);
+
+        if (!this.isQueueAvailable(queue)) {
+            throw new Error("Queue ist nicht verfügbar");
+        }
+
+        const printer = (queue.printers || []).find(item => {
+
+            return String(item.id) === String(printerId);
+
+        });
+
+        if (!printer) {
+            throw new Error(
+                "Drucker ist der Benutzer-Queue nicht zugeordnet"
+            );
+        }
+
+        if (printer.enabled === false) {
+            throw new Error("Drucker ist deaktiviert");
+        }
+
+        return {
+
+            queueId: queue.id,
+
+            printerId: printer.id,
+
+            userId: String(userId)
+
+        };
 
     }
 
-    //----------------------------------------------------------
-    // Suche nach Drucker
-    //----------------------------------------------------------
+    // ---------------------------------------------------------
+    // Queue-Verfügbarkeit
+    // ---------------------------------------------------------
 
-    async findByPrinter(printerId) {
+    isQueueAvailable(queue) {
 
-        return this.service.findByPrinter(
+        if (!queue) {
+            return false;
+        }
+
+        if (queue.enabled !== true) {
+            return false;
+        }
+
+        if (queue.paused === true) {
+            return false;
+        }
+
+        if (queue.status === "PAUSED") {
+            return false;
+        }
+
+        return true;
+
+    }
+
+    // ---------------------------------------------------------
+    // Drucker einer Queue hinzufügen
+    // ---------------------------------------------------------
+
+    async addPrinter(queueId, printerId) {
+
+        if (!queueId || !printerId) {
+            throw new Error("Queue-ID oder Printer-ID fehlt");
+        }
+
+        const repository = this.getRepository();
+
+        if (typeof repository.addPrinter !== "function") {
+            throw new Error(
+                "QueueRepository.addPrinter() fehlt"
+            );
+        }
+
+        const queue = await repository.addPrinter(
+            queueId,
             printerId
         );
 
+        const result = this.toPlain(queue);
+
+        await this.publish("queue:printer-added", {
+            queueId,
+            printerId
+        });
+
+        return result;
+
     }
 
-    //----------------------------------------------------------
-    // Aktivierte Queues
-    //----------------------------------------------------------
+    // ---------------------------------------------------------
+    // Drucker aus einer Queue entfernen
+    // ---------------------------------------------------------
+
+    async removePrinter(queueId, printerId) {
+
+        if (!queueId || !printerId) {
+            throw new Error("Queue-ID oder Printer-ID fehlt");
+        }
+
+        const repository = this.getRepository();
+
+        if (typeof repository.removePrinter !== "function") {
+            throw new Error(
+                "QueueRepository.removePrinter() fehlt"
+            );
+        }
+
+        const queue = await repository.removePrinter(
+            queueId,
+            printerId
+        );
+
+        await this.publish("queue:printer-removed", {
+            queueId,
+            printerId
+        });
+
+        return this.toPlain(queue);
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue pausieren
+    // ---------------------------------------------------------
+
+    async pause(id) {
+
+        const queue = await this.service.update(id, {
+            paused: true,
+            status: "PAUSED"
+        });
+
+        await this.publish("queue:paused", {
+            queueId: id
+        });
+
+        return queue;
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue fortsetzen
+    // ---------------------------------------------------------
+
+    async resume(id) {
+
+        const queue = await this.service.update(id, {
+            paused: false,
+            status: "READY"
+        });
+
+        await this.publish("queue:resumed", {
+            queueId: id
+        });
+
+        return queue;
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue aktivieren
+    // ---------------------------------------------------------
+
+    async enable(id) {
+
+        const queue = await this.service.update(id, {
+            enabled: true
+        });
+
+        await this.publish("queue:enabled", {
+            queueId: id
+        });
+
+        return queue;
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue deaktivieren
+    // ---------------------------------------------------------
+
+    async disable(id) {
+
+        const queue = await this.service.update(id, {
+            enabled: false
+        });
+
+        await this.publish("queue:disabled", {
+            queueId: id
+        });
+
+        return queue;
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue-Status setzen
+    // ---------------------------------------------------------
+
+    async setStatus(id, status) {
+
+        const allowed = [
+            "READY",
+            "PAUSED",
+            "PROCESSING",
+            "ERROR",
+            "DISABLED"
+        ];
+
+        if (!allowed.includes(status)) {
+            throw new Error(`Ungültiger Queue-Status: ${status}`);
+        }
+
+        const queue = await this.service.update(id, {
+            status
+        });
+
+        await this.publish("queue:status-changed", {
+            queueId: id,
+            status
+        });
+
+        return queue;
+
+    }
+
+    // ---------------------------------------------------------
+    // Aktiven Job setzen
+    // ---------------------------------------------------------
+
+    async setActiveJob(id, jobId) {
+
+        return this.service.update(id, {
+            activeJobId: jobId,
+            processing: Boolean(jobId),
+            status: jobId ? "PROCESSING" : "READY",
+            lastJobStarted: jobId ? new Date() : undefined
+        });
+
+    }
+
+    // ---------------------------------------------------------
+    // Aktiven Job entfernen
+    // ---------------------------------------------------------
+
+    async clearActiveJob(id) {
+
+        return this.service.update(id, {
+            activeJobId: null,
+            processing: false,
+            status: "READY",
+            lastJobFinished: new Date()
+        });
+
+    }
+
+    // ---------------------------------------------------------
+    // Queue-Abfragen
+    // ---------------------------------------------------------
+
+    async findByName(name) {
+
+        return this.service.findByName(name);
+
+    }
+
+    async findByStatus(status) {
+
+        return this.service.findByStatus(status);
+
+    }
 
     async findEnabled() {
 
@@ -347,19 +700,11 @@ class QueueManager {
 
     }
 
-    //----------------------------------------------------------
-    // Deaktivierte Queues
-    //----------------------------------------------------------
-
     async findDisabled() {
 
         return this.service.findDisabled();
 
     }
-
-    //----------------------------------------------------------
-    // Pausierte Queues
-    //----------------------------------------------------------
 
     async findPaused() {
 
@@ -367,19 +712,11 @@ class QueueManager {
 
     }
 
-    //----------------------------------------------------------
-    // Verarbeitende Queues
-    //----------------------------------------------------------
-
     async findProcessing() {
 
         return this.service.findProcessing();
 
     }
-
-    //----------------------------------------------------------
-    // Leerlaufende Queues
-    //----------------------------------------------------------
 
     async findIdle() {
 
@@ -387,21 +724,21 @@ class QueueManager {
 
     }
 
-    //----------------------------------------------------------
-    // Status
-    //----------------------------------------------------------
+    async findByPrinter(printerId) {
 
-    async findByStatus(status) {
+        const repository = this.getRepository();
 
-        return this.service.findByStatus(
-            status
-        );
+        if (typeof repository.findByPrinter === "function") {
+            return repository.findByPrinter(printerId);
+        }
+
+        throw new Error("QueueRepository.findByPrinter() fehlt"); 
 
     }
 
-    //----------------------------------------------------------
-    // Statistik
-    //----------------------------------------------------------
+    // ---------------------------------------------------------
+    // Statistiken
+    // ---------------------------------------------------------
 
     async stats() {
 
