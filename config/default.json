@@ -273,9 +273,7 @@
 
             "enabled": true,
 
-            "version": "2c",
-
-            "community": "public",
+            "defaultProfile": "snmpv2",
 
             "port": 161,
 
@@ -339,6 +337,26 @@
                 "enabled": true,
 
                 "interval": 60000
+            },
+
+            "profiles": {
+                "snmpv2": {
+                    "version": "2c",
+                    "community": "public"
+                },
+
+                "snmpv3": {
+                    "version": "3",
+                    "V3": {
+                        "username": "admin",
+                        "level": "authPriv",
+                        "authProtocol": "sha256",
+                        "authKey": "pr@2010#vdc",
+                        "privProtocol": "aes",
+                        "privKey":"pr@2010#vdc"
+                    }
+
+                }
             }
 
         },

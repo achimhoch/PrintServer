@@ -6,11 +6,13 @@ class SnmpClient {
 
     constructor(options = {}) {
 
-        this.options = {
+        this.defaults = {
             port: 161,
             timeout: 2000,
             retries: 1,
             version: "2c",
+            transport: "udp4",
+            maxRows: 1000,
             ...options
         };
 
@@ -20,60 +22,102 @@ class SnmpClient {
     // Session erzeugen
     // --------------------------------------------------
 
-    createSession(ip) {
+    createSession(ip, profile = {}) {
+
+        if (!ip) {
+            throw new Error("SNMP Target-ID wird benötigt");
+        }
 
         const options = {
 
-            port: this.options.port,
+            port: profile.port ?? this.defaults.port,
 
-            timeout: this.options.timeout,
+            timeout: profile.timeout ?? this.options.timeout,
 
-            retries: this.options.retries,
+            retries: profile.retries ?? this.options.retries,
 
-            transport: "udp4"
+            transport: profile.transport ?? this.defaults.transport
 
         };
 
         const version = String(
-            this.options.version
+            profile.version ?? this.defaults.version
         ).toLowerCase();
 
-        if (version === "3" || version === "v3") {
+        if (version === "1" || version === "v1") {
+            
+            return snmp.createSession(
 
-            return this.createV3Session(ip, options);
+                ip,
+
+                this.requireCommunity(profile),
+
+                {
+
+                    ...options,
+
+                    version: snmp.Version1
+
+                }
+
+            );
 
         }
 
-        return snmp.createSession(
+        if (version === "2c" || version === "v2c" || version === "2") {
 
-            ip,
+            return snmp.createSession(
 
-            this.options.community,
+                ip,
 
-            {
+                this.requireCommunity(profile),
 
-                ...options,
+                {
 
-                version:
-                    version === "1"
-                        ? snmp.Version1
-                        : snmp.Version2c
+                    ...options,
 
-            }
+                    version: snmp.Version2c
 
-        );
+                }
 
+            );
+
+        }
+
+        if (version === "3" || version === "v3") {
+
+            return this.createV3Session(ip, profile, options);
+
+        }
+
+       
+
+    }
+    requireCommunity(profile) {
+        const community = profile.community ?? this.defaults.community;
+
+        if (typeof community !== "string" || community.length === 0) {
+            throw new Error("SNMP-Community fehlt...");
+        }
+
+        return community;
     }
 
     // --------------------------------------------------
     // SNMPv3
     // --------------------------------------------------
 
-    createV3Session(ip, options) {
+    createV3Session(ip, profile, options) {
 
-        const credentials = this.options.v3 || {};
+        //const credentials = this.options.v3 || {};
 
-        if (!credentials.username) {
+        const v3 = {
+            ...(this.defaults.v3 || {}),
+            ...(profile.v3 || {})
+        };
+
+        //if (!credentials.username) {
+        if (!v3.username) {
 
             throw new Error(
                 "SNMPv3: username fehlt."
@@ -82,22 +126,19 @@ class SnmpClient {
         }
 
         const levelName =
-            credentials.level || "authPriv";
+            v3.level || "authPriv";
 
-        const levels = {
+        const securityLevels = {
 
-            noAuthNoPriv:
-                snmp.SecurityLevel.noAuthNoPriv,
+            noAuthNoPriv: snmp.SecurityLevel.noAuthNoPriv,
 
-            authNoPriv:
-                snmp.SecurityLevel.authNoPriv,
+            authNoPriv: snmp.SecurityLevel.authNoPriv,
 
-            authPriv:
-                snmp.SecurityLevel.authPriv
+            authPriv: snmp.SecurityLevel.authPriv
 
         };
 
-        const level = levels[levelName];
+        const level = securityLevels[levelName];
 
         if (level === undefined) {
 
@@ -109,7 +150,7 @@ class SnmpClient {
 
         const user = {
 
-            name: credentials.username,
+            name: v3.username,
 
             level
 
