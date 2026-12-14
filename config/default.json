@@ -273,7 +273,9 @@
 
             "enabled": true,
 
-            "defaultProfile": "snmpv2",
+            "version": "2c",
+
+            "community": "public",
 
             "port": 161,
 
@@ -338,26 +340,16 @@
 
                 "interval": 60000
             },
-
-            "profiles": {
-                "snmpv2": {
-                    "version": "2c",
-                    "community": "public"
-                },
-
-                "snmpv3": {
-                    "version": "3",
-                    "V3": {
-                        "username": "admin",
-                        "level": "authPriv",
-                        "authProtocol": "sha256",
-                        "authKey": "pr@2010#vdc",
-                        "privProtocol": "aes",
-                        "privKey":"pr@2010#vdc"
-                    }
-
-                }
+            "V3": {
+                "username": "admin",
+                "level": "authPriv",
+                "authProtocol": "sha256", 
+                "authKey": "pr@2010#vdc",
+                "privProtocol": "aes",
+                "privKey":"pr@2010#vdc"
             }
+
+               
 
         },
 
@@ -371,6 +363,17 @@
 
         }
 
+    },
+    "telemetry": {
+       "enabled": true,
+        "interval": 60000,
+        "concurrency": 8,
+        "timeout": 2500,
+        "retries": 1,
+        "version": "2c",
+        "community": "public",
+        "port": 161,
+        "encryptionKey": ""
     },
 
     "monitor": {

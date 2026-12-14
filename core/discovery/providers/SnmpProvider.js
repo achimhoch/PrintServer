@@ -8,7 +8,7 @@ const logger = require("../../logging/LogManager").getLogger("SnmpProvider");
 
 const SnmpClient = require("../../snmp/SnmpClient");
 const SnmpPrinterMib = require("../../snmp/SnmpPrinterMib");
-const SnmpManufacturer = require("../../snmp/SnmpManufacturer");
+const SnmpManufacturer = require("../../snmp/SnmpManufacturer"); 
 
 class SnmpProvider extends DiscoveryProvider {
 
@@ -68,9 +68,10 @@ class SnmpProvider extends DiscoveryProvider {
             dependencies.printerRepository || null;
 
         this.client = new SnmpClient({
-
             ...this.options,
-
+            /*port: this.options.port,
+            timeout: this.options.timeout,
+            retries: this.options.retries,*/
             maxRows: this.options.maxRows
 
         });
@@ -221,10 +222,39 @@ class SnmpProvider extends DiscoveryProvider {
         }
 
         await Promise.all(workers); 
-        console.log(discovered);
+        //console.log(discovered);
         return discovered;
 
     }
+    //----------------------------------------------------------
+    // SNMP-Profil für Drucker auswählen
+    //----------------------------------------------------------
+
+    /*getProfileForIp() {
+
+        
+        const targets = this.options.targets || {};
+        const profiles = this.options.profiles || {};
+
+        const profileName =
+            targets[ip] ||
+            this.options.defaultProfile;
+
+        const profile = profiles[profileName];
+
+        if (!profile) {
+            throw new Error(
+                `SNMP profile not found for ${ip}: ${profileName}`
+            );
+        }
+
+        return {
+            ...profile,
+            port: this.options.port,
+            timeout: this.options.timeout,
+            retries: this.options.retries
+        };
+    }*/
 
     // --------------------------------------------------
     // IP-Adressen ermitteln
@@ -372,9 +402,13 @@ class SnmpProvider extends DiscoveryProvider {
             return null;
         }
 
-        const session = this.client.createSession(ip);
+        //const profile = this.getProfileForIp(ip)
+        //console.log(profile);
+       const session = this.client.createSession(ip);
 
         try {
+
+            
 
             const system = await this.client.get(
                 session,
@@ -529,6 +563,7 @@ class SnmpProvider extends DiscoveryProvider {
                     message: error.message
 
                 });
+
 
             }
 

@@ -6,13 +6,11 @@ class SnmpClient {
 
     constructor(options = {}) {
 
-        this.defaults = {
+        this.options = {
             port: 161,
             timeout: 2000,
             retries: 1,
             version: "2c",
-            transport: "udp4",
-            maxRows: 1000,
             ...options
         };
 
@@ -22,29 +20,27 @@ class SnmpClient {
     // Session erzeugen
     // --------------------------------------------------
 
-    createSession(ip, profile = {}) {
+    createSession(ip) {
 
         if (!ip) {
             throw new Error("SNMP Target-ID wird benötigt");
         }
-
+        //console.log(profile);
         const options = {
 
-            port: profile.port ?? this.defaults.port,
+            port: this.options.port,
 
-            timeout: profile.timeout ?? this.options.timeout,
+            timeout: this.options.timeout,
 
-            retries: profile.retries ?? this.options.retries,
+            retries: this.options.retries,
 
-            transport: profile.transport ?? this.defaults.transport
+            transport: this.options.transport
 
         };
 
-        const version = String(
-            profile.version ?? this.defaults.version
-        ).toLowerCase();
+        const version = String(this.options.version).toLowerCase();
 
-        if (version === "1" || version === "v1") {
+        /*if (version === "1" || version === "v1") {
             
             return snmp.createSession(
 
@@ -82,18 +78,37 @@ class SnmpClient {
 
             );
 
-        }
+        }*/
 
         if (version === "3" || version === "v3") {
 
-            return this.createV3Session(ip, profile, options);
+            return this.createV3Session(ip, options);
 
         }
+
+        return snmp.createSession(
+
+            ip,
+
+            this.options.community,
+
+            {
+
+                ...options,
+
+                version:
+                    version === "1"
+                        ? snmp.Version1
+                        : snmp.Version2c
+
+            }
+
+        );
 
        
 
     }
-    requireCommunity(profile) {
+    /*requireCommunity(profile) {
         const community = profile.community ?? this.defaults.community;
 
         if (typeof community !== "string" || community.length === 0) {
@@ -101,23 +116,23 @@ class SnmpClient {
         }
 
         return community;
-    }
+    }*/
 
     // --------------------------------------------------
     // SNMPv3
     // --------------------------------------------------
 
-    createV3Session(ip, profile, options) {
+    createV3Session(ip, options) {
 
-        //const credentials = this.options.v3 || {};
+        const credentials = this.options.v3 || {};
 
-        const v3 = {
+        /*const v3 = {
             ...(this.defaults.v3 || {}),
             ...(profile.v3 || {})
         };
 
-        //if (!credentials.username) {
-        if (!v3.username) {
+        if (!v3.username) {*/
+        if (!credentials.username) {
 
             throw new Error(
                 "SNMPv3: username fehlt."
@@ -126,9 +141,9 @@ class SnmpClient {
         }
 
         const levelName =
-            v3.level || "authPriv";
+            credentials.level || "authPriv";
 
-        const securityLevels = {
+        const levels = {
 
             noAuthNoPriv: snmp.SecurityLevel.noAuthNoPriv,
 
@@ -138,7 +153,7 @@ class SnmpClient {
 
         };
 
-        const level = securityLevels[levelName];
+        const level = levels[levelName];
 
         if (level === undefined) {
 
@@ -150,7 +165,7 @@ class SnmpClient {
 
         const user = {
 
-            name: v3.username,
+            name: credentials.username,
 
             level
 
@@ -158,8 +173,7 @@ class SnmpClient {
 
         if (levelName !== "noAuthNoPriv") {
 
-            const authProtocol =
-                snmp.AuthProtocols[credentials.authProtocol];
+            const authProtocol = snmp.AuthProtocols[credentials.authProtocol];
 
             if (
                 authProtocol === undefined ||
@@ -222,7 +236,7 @@ class SnmpClient {
     // --------------------------------------------------
 
     get(session, oids) {
-
+        //console.log(session);
         return new Promise((resolve, reject) => {
 
             session.get(oids, (error, varbinds) => {

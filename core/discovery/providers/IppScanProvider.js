@@ -100,7 +100,7 @@ class IppScanProvider extends DiscoveryProvider {
         const results = [];
 
         //console.log(this.options.networks);
-        for (const subnet of this.options.networks) {
+        for (const subnet of this.options.networks) { 
             logger.info("Scanne:", subnet);
 
             try {
