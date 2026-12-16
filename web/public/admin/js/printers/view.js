@@ -56,7 +56,7 @@ class PrinterView {
 
             //console.log(`${detail}`);
             const row = document.createElement("tr");
-            this.table.innerHTML = this.rowHtml(printer);
+            this.table.innerHTML = this.rowHtml(printer); 
              //this.table.appendChild(row);
       
        

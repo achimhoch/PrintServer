@@ -1,48 +1,57 @@
 <%- include('../header.ejs') %>
         <div class="container-fluid p-4">
-                <div class="container mt-4">
-                        <h2><%= name %></h2><span id="data" data-id="<%= id %>">&nbsp;</span> 
-                        <table class="table table-striped" id="printerTable">  
-                                
-                        </table>
-                </div>
-
+                 
                 <div class="container mt-4" id="printerTelemetryPage">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                <div><h2><span class="text-muted">Printer Telemetry</span></h2></div>
-                <div><span id="telemetryConnection" class="badge bg-secondary">Verbinde…</span> <button id="pollNow" class="btn btn-outline-primary btn-sm">Jetzt abfragen</button></div>
-                </div>
-                <div class="row g-3 mb-3">
-                <div class="col-md-3"><div class="card p-3"><div class="text-muted">Druckerstatus</div><div id="printerStatus" class="fs-4 fw-bold">Unbekannt</div><small id="lastPoll" class="text-muted">Noch keine Abfrage</small></div></div>
-                <div class="col-md-3"><div class="card p-3"><div class="text-muted">Fehler</div><div id="errorCount" class="fs-4 fw-bold">–</div></div></div>
-                <div class="col-md-3"><div class="card p-3"><div class="text-muted">Seitenzähler</div><div id="pageCounter" class="fs-4 fw-bold">–</div></div></div>
-                <div class="col-md-3"><div class="card p-3"><div class="text-muted">Letzte erfolgreiche Abfrage</div><div id="lastSuccess" class="fs-6 fw-bold">–</div></div></div>
-                </div>
-                <div class="row g-3">
-                <div class="col-lg-6"><div class="card p-3 h-100"><h4>Toner / Verbrauchsmaterial</h4><div id="tonerPanel" class="telemetry-list"><span class="text-muted">Noch keine Daten</span></div></div></div>
-                <div class="col-lg-6"><div class="card p-3 h-100"><h4>Papierfächer</h4><div id="paperPanel" class="telemetry-list"><span class="text-muted">Noch keine Daten</span></div></div></div>
-                </div>
-                <div class="card p-3 mt-3"><h4>Aktuelle Druckerfehler</h4><div id="alertsPanel"><span class="text-muted">Keine Daten</span></div></div>
-                <div class="card p-3 mt-3">
-                <h4>SNMP-Anmeldung</h4>
-                <form id="snmpForm" class="row g-3">
-                <div class="col-md-3"><label class="form-label">Version</label><select class="form-select" name="version"><option value="2c">SNMP v2c</option><option value="3">SNMP v3</option><option value="1">SNMP v1</option></select></div>
-                <div class="col-md-3"><label class="form-label">Port</label><input class="form-control" name="port" type="number" value="161"></div>
-                <div class="col-md-3"><label class="form-label">Timeout (ms)</label><input class="form-control" name="timeout" type="number" value="2000"></div>
-                <div class="col-md-3"><label class="form-label">Wiederholungen</label><input class="form-control" name="retries" type="number" value="1"></div>
-                <div class="col-md-4" id="communityGroup"><label class="form-label">Community (v1/v2c)</label><input class="form-control" name="community" type="password" autocomplete="new-password" placeholder="Leer lassen = bisherigen Wert behalten"></div>
-                <div class="col-md-4 snmp-v3"><label class="form-label">SNMPv3 Benutzer</label><input class="form-control" name="username"></div>
-                <div class="col-md-4 snmp-v3"><label class="form-label">Security Level</label><select class="form-select" name="securityLevel"><option>authPriv</option><option>authNoPriv</option><option>noAuthNoPriv</option></select></div>
-                <div class="col-md-3 snmp-v3"><label class="form-label">Auth-Protokoll</label><select class="form-select" name="authProtocol"><option value="sha">SHA</option><option value="md5">MD5</option></select></div>
-                <div class="col-md-3 snmp-v3"><label class="form-label">Auth-Key</label><input class="form-control" name="authKey" type="password" autocomplete="new-password" placeholder="Leer = behalten"></div>
-                <div class="col-md-3 snmp-v3"><label class="form-label">Privacy-Protokoll</label><select class="form-select" name="privProtocol"><option value="aes">AES</option><option value="des">DES</option></select></div>
-                <div class="col-md-3 snmp-v3"><label class="form-label">Privacy-Key</label><input class="form-control" name="privKey" type="password" autocomplete="new-password" placeholder="Leer = behalten"></div>
-                <div class="col-md-6 snmp-v3"><label class="form-label">Context</label><input class="form-control" name="context"></div>
-                <div class="col-12"><button class="btn btn-primary" type="submit">SNMP-Konfiguration speichern</button> <span id="snmpSaveResult" class="ms-2"></span></div>
-                </form>
-                <small class="text-muted mt-2">Community, Auth-Key und Privacy-Key werden verschlüsselt gespeichert und niemals über die API zurückgegeben.</small>
-                </div>
-                <div class="mt-3"><a class="btn btn-outline-secondary" href="/admin/printers">Zurück zur Druckerliste</a></div>
+                        <span id="data" data-id="<%= id %>">&nbsp;</span> 
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div><h2><span class="text-muted">Printer Telemetry <%= name %></span></h2></div>
+                                <div>&nbsp;</div>
+                                <div>&nbsp;</div>
+                                <div>&nbsp;</div>
+                                <div>&nbsp;</div>
+                                <div><span id="telemetryConnection" class="badge bg-secondary">Verbinde…</span> <button id="pollNow" class="btn btn-outline-primary btn-sm">Jetzt abfragen</button></div>
+                                <div><a class="button float-right" href="/admin/printers">Zurück zur Druckerliste</a></div>
+                        </div>
+                        <div class="row g-3 mb-3">
+                                <div class="col-md-3">
+                                        <div class="card p-3">
+                                                <div class="text-muted">Druckerstatus</div>
+                                                <div id="printerStatus" class="fs-4 fw-bold">Unbekannt</div>
+                                                <small id="lastPoll" class="text-muted">Noch keine Abfrage</small>
+                                        </div>
+                                </div>
+                                <div class="col-md-3"><div class="card p-3"><div class="text-muted">Fehler</div><div id="errorCount" class="fs-4 fw-bold">–</div></div></div>
+                                <div class="col-md-3"><div class="card p-3"><div class="text-muted">Seitenzähler</div><div id="pageCounter" class="fs-4 fw-bold">–</div></div></div>
+                                <div class="col-md-3"><div class="card p-3"><div class="text-muted">Letzte erfolgreiche Abfrage</div><div id="lastSuccess" class="fs-6 fw-bold">–</div></div></div>
+                        </div>
+                        <div class="row g-3">
+                                <div class="col-lg-6"><div class="card p-3 h-100"><h4>Toner / Verbrauchsmaterial</h4><div id="tonerPanel" class="telemetry-list"><span class="text-muted">Noch keine Daten</span></div></div></div>
+                                <div class="col-lg-6"><div class="card p-3 h-100"><h4>Papierfächer</h4><div id="paperPanel" class="telemetry-list"><span class="text-muted">Noch keine Daten</span></div></div></div>
+                        </div>
+                        <div class="card p-3 mt-3">
+                                <h4>Aktuelle Druckerfehler</h4>
+                                <div id="alertsPanel"><span class="text-muted">Keine Daten</span></div>
+                        </div>
+                        <div class="card p-3 mt-3">
+                                <h4>SNMP-Anmeldung</h4>
+                                <form id="snmpForm" class="row g-3">
+                                        <div class="col-md-3"><label class="form-label">Version</label><select class="form-select" name="version"><option value="2c">SNMP v2c</option><option value="3">SNMP v3</option><option value="1">SNMP v1</option></select></div>
+                                        <div class="col-md-3"><label class="form-label">Port</label><input class="form-control" name="port" type="number" value="161"></div>
+                                        <div class="col-md-3"><label class="form-label">Timeout (ms)</label><input class="form-control" name="timeout" type="number" value="2000"></div>
+                                        <div class="col-md-3"><label class="form-label">Wiederholungen</label><input class="form-control" name="retries" type="number" value="1"></div>
+                                        <div class="col-md-4" id="communityGroup"><label class="form-label">Community (v1/v2c)</label><input class="form-control" name="community" type="password" autocomplete="new-password" placeholder="Leer lassen = bisherigen Wert behalten"></div>
+                                        <div class="col-md-4 snmp-v3"><label class="form-label">SNMPv3 Benutzer</label><input class="form-control" name="username"></div>
+                                        <div class="col-md-4 snmp-v3"><label class="form-label">Security Level</label><select class="form-select" name="securityLevel"><option>authPriv</option><option>authNoPriv</option><option>noAuthNoPriv</option></select></div>
+                                        <div class="col-md-3 snmp-v3"><label class="form-label">Auth-Protokoll</label><select class="form-select" name="authProtocol"><option value="sha">SHA</option><option value="md5">MD5</option></select></div>
+                                        <div class="col-md-3 snmp-v3"><label class="form-label">Auth-Key</label><input class="form-control" name="authKey" type="password" autocomplete="new-password" placeholder="Leer = behalten"></div>
+                                        <div class="col-md-3 snmp-v3"><label class="form-label">Privacy-Protokoll</label><select class="form-select" name="privProtocol"><option value="aes">AES</option><option value="des">DES</option></select></div>
+                                        <div class="col-md-3 snmp-v3"><label class="form-label">Privacy-Key</label><input class="form-control" name="privKey" type="password" autocomplete="new-password" placeholder="Leer = behalten"></div>
+                                        <div class="col-md-6 snmp-v3"><label class="form-label">Context</label><input class="form-control" name="context"></div>
+                                        <div class="col-12"><button class="btn btn-primary" type="submit">SNMP-Konfiguration speichern</button> <span id="snmpSaveResult" class="ms-2"></span></div>
+                                </form>
+                                <small class="text-muted mt-2">Community, Auth-Key und Privacy-Key werden verschlüsselt gespeichert und niemals über die API zurückgegeben.</small>
+                        </div>
+                        <div class="mt-3">&nbsp;:<!--<a class="btn btn-primary buttpon float-right" href="/admin/printers">Zurück zur Druckerliste</a>--></div>
                 </div>
         </div>
 
