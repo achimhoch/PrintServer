@@ -340,10 +340,10 @@
 
                 "interval": 60000
             },
-            "V3": {
+            "v3": {
                 "username": "admin",
                 "level": "authPriv",
-                "authProtocol": "sha256", 
+                "authProtocol": "sha", 
                 "authKey": "pr@2010#vdc",
                 "privProtocol": "aes",
                 "privKey":"pr@2010#vdc"
@@ -373,7 +373,7 @@
         "version": "2c",
         "community": "public",
         "port": 161,
-        "encryptionKey": ""
+        "encryptionKey": "2%..rs5A!TCLD?@22" 
     },
 
     "monitor": {

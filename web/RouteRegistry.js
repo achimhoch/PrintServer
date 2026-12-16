@@ -13,6 +13,7 @@ const DiscoveryRoutes = require("./api/routes/discovery");
 const DriverRoutes = require("./api/routes/drivers");
 const SchedulerRoutes = require("./api/routes/scheduler");
 const MonitorRoutes = require("./api/routes/monitor");
+const TelemetryRoutes = require("./api/routes/telemetry");
 const StatisticsRoutes = require("./api/routes/statistics");
 const SystemRoutes = require("./api/routes/system");
 const LogRoutes = require("./api/routes/logs"); 
@@ -126,6 +127,14 @@ class RouteRegistry {
                     this.bootstrap
                 ).build()
             },*/
+            {
+                path: "/api/telemetry",
+                router: new TelemetryRoutes(this.bootstrap).build(),
+                public: false,
+                type: "api",
+                roles: ["admin"]
+
+            },
 
             {
                 path: "/api/monitor",

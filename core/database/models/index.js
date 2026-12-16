@@ -6,7 +6,9 @@ const JobModel = require("./JobModel");
 const UserModel = require("./UserModel");
 const QueuePrinterModel = require("./QueuePrinterModel");
 const PrintAppClientModel = require("./PrintAppClientModel");
-;
+const PrinterTelemetryModel = require("./PrinterTelemetryModel");
+const PrinterSnmpConfigsModel = require("./PrinterSnmpConfigsModel");
+
 
 module.exports = function initModels(sequelize) { 
 
@@ -16,6 +18,8 @@ module.exports = function initModels(sequelize) {
     const Users = UserModel(sequelize);
     const QueuePrinter = QueuePrinterModel(sequelize);
     const PrintAppClient = PrintAppClientModel(sequelize);
+    const PrinterTelemetry = PrinterTelemetryModel(sequelize);
+    const PrinterSnmpConfig = PrinterSnmpConfigsModel(sequelize);
 
     //
     // Beziehungen
@@ -139,6 +143,12 @@ module.exports = function initModels(sequelize) {
 
     });
 
+    Printer.hasOne(PrinterTelemetry, { foreignKey: "printerId", as: "telemetry" });
+    PrinterTelemetry.belongsTo(Printer, { foreignKey: "printerId", as: "printer" });
+    Printer.hasOne(PrinterSnmpConfig, { foreignKey: "printerId", as: "snmpConfig" });
+    PrinterSnmpConfig.belongsTo(Printer, { foreignKey: "printerId", as: "printer" });
+
+
     return {
 
         sequelize,
@@ -153,7 +163,11 @@ module.exports = function initModels(sequelize) {
 
         QueuePrinter,
 
-        PrintAppClient
+        PrintAppClient,
+
+        PrinterTelemetry,
+
+        PrinterSnmpConfig
 
     };
 }

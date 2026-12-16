@@ -47,6 +47,7 @@ const PrintStreamHandler = require("./core/printapp/PrintStreamHandler");
 
 const Scheduler = require("./core/managers/Scheduler");
 const Monitor = require("./core/monitor/Monitor");
+const TelemetryManager = require("./core/telemetry/TelemetryManager");
 
 //----------------------------------------------------------
 // Discovery
@@ -133,6 +134,18 @@ class Bootstrap {
         this.printAppRepository = new PrintAppRepository(
             this.database.model("PrintAppClient")
         );
+
+        this.telemetryManager = new TelemetryManager({
+            database: this.database,
+            eventBus: this.eventBus,
+            config: {
+                ...config.get("telemetry"),
+                version: config.get("discovery.snmp.version") || config.get("telemetry.versiom"),
+                community: config.get("discovery.snmp.community") || config.get("telemetry.community"),
+                v3: config.get("discovery.snmp.v3"),
+                encryptionKey: process.env.PRINTSERVER_TELEMETRY_KEY || config.get("telemetry.encryptionKey") || config.get("security.apiKey.key")
+            }
+        });
 
         //
         // Services

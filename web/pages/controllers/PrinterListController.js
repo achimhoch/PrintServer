@@ -32,7 +32,7 @@ class PrinterListController {
         
         //res.json(printers);
 
-        //res.render("printers/index", { printers: printers, socket: this.socket, page: page, pageSize: pageSize,  }); 
+        //res.render("printers/index", { printers: printers, socket: this.socket, page: page, pageSize: pageSize,  });  
         res.render("admin/index_v2", { pages: page, authUser:authuser, name: name, }); 
 
        
@@ -46,7 +46,7 @@ class PrinterListController {
 
     async get(req, res) {
         const page = "admin";
-
+        const authuser = req.auth.user.username;
         const printer = await this.manager.View(req.params.id);
 
         if (!printer) {
@@ -64,7 +64,7 @@ class PrinterListController {
 
        // res.send(req.params.id);
 
-        res.render("admin/view_v2", { pages: page, id: req.params.id, name: printer.name, });   
+        res.render("admin/view_v2", { pages: page, authUser:authuser, id: req.params.id, name: printer.name, });   
 
          
 

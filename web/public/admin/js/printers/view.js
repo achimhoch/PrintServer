@@ -23,7 +23,7 @@ class PrinterView {
 
     }
 
-    //----------------------------------------------------------
+    //---------------------------------------------------------- 
     // Drucker laden
     //----------------------------------------------------------
 
@@ -52,7 +52,7 @@ class PrinterView {
     //----------------------------------------------------------
 
     addRow(printer) {
-        console.log(printer);
+        //console.log(printer);
 
             //console.log(`${detail}`);
             const row = document.createElement("tr");

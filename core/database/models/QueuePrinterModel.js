@@ -17,7 +17,7 @@ module.exports = sequelize => {
         },
 
         printerId: {
-            type: DataTypes.INTEGER,
+            type: DataTypes.INTEGER, 
             allowNull: false
         },
 
