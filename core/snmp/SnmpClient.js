@@ -262,6 +262,51 @@ class SnmpClient {
         );
 
     }
+    //---------------------------------------------------
+    //Operation überwachen
+    //---------------------------------------------------
+    track(session, operation) {
+        const state = this.sessions.get(session);
+
+        if (!state || state.closed) {
+            return Promise.reject(new Error("Snmp-Session ist geschlossen"));   
+        }
+
+        return new Promise((resolve, reject) => {
+            let finished = false;
+
+            const finish = (error, result) => {
+                if (finished) {
+                    return;
+                }
+                finished = true;
+
+                state.pending.delete(fail);
+
+                if (error) {
+                    reject(error);
+                } else {
+                    resolve(result);
+                }
+            };
+
+            const fail = error => (
+                finish(error)
+            );
+
+            state.pending.add(fail);
+
+            try {
+                operation(
+                    result => finish(null, result),
+                    error => finish(error)
+                );
+            }
+            catch (error) {
+                finish(error);
+            }
+        });
+    }
 
     // --------------------------------------------------
     // GET
