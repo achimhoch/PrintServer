@@ -1,6 +1,7 @@
 "use strict";
 
 const snmp = require("net-snmp");
+const logger = require("../logging/LogManager").getLogger("SnmpClient");
 
 class SnmpClient {
 
@@ -8,11 +9,17 @@ class SnmpClient {
 
         this.options = {
             port: 161,
-            timeout: 2000,
+            timeout: 3000,
             retries: 1,
             version: "2c",
+            transport: "udp4",
+            walkTimeout: 15000,
+            maxRepetitions: 20,
+            maxRows: 1000,
             ...options
         };
+
+        this.sessions = new WeakMap();
 
     }
 
@@ -29,12 +36,10 @@ class SnmpClient {
         const options = {
 
             port: this.options.port,
-
             timeout: this.options.timeout,
-
             retries: this.options.retries,
-
-            transport: this.options.transport
+            transport: this.options.transport,
+            strictIntRangeChecks: false
 
         };
 
@@ -80,33 +85,60 @@ class SnmpClient {
 
         }*/
 
+        let session;
+
         if (version === "3" || version === "v3") {
 
-            return this.createV3Session(ip, options);
+            session =  this.createV3Session(ip, options);
 
+        } else {
+
+            session = snmp.createSession(
+
+                ip,
+                this.options.community,
+
+                {
+                    ...options,
+                    version:
+                        version === "1"
+                            ? snmp.Version1
+                            : snmp.Version2c
+                }
+
+            );
         }
 
-        return snmp.createSession(
+        this.registerSession(session, ip);
 
+        return session
+
+    }
+    //---------------------------------------------------
+    //Session registrieren
+    //---------------------------------------------------
+    registerSession(session, ip) {
+        const state = {
             ip,
+            closed: false,
+            pending: new Set()
+        };
 
-            this.options.community,
+        this.sessions.set(session, state);
 
-            {
+        session.on("error", (error) => {
+            logger.error(`[Snmp] Session-Fehler: ${ip}: ${error.message}`);
 
-                ...options,
-
-                version:
-                    version === "1"
-                        ? snmp.Version1
-                        : snmp.Version2c
-
+            for (const reject of [...state.pending]) {
+                reject(
+                    new Error(`Snmp-Session: ${ip}: ${error.message}`)
+                );
             }
+        });
 
-        );
-
-       
-
+        session.on("close", () =>{
+            state.closed = true;
+        });
     }
     /*requireCommunity(profile) {
         const community = profile.community ?? this.defaults.community;

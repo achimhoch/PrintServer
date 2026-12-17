@@ -36,11 +36,11 @@ class SnmpProvider extends DiscoveryProvider {
 
             port: 161,
 
-            timeout: 2000,
+            timeout: 3000,
 
             retries: 1,
 
-            concurrency: 32,
+            concurrency: 8,
 
             maxHosts: 65536,
 
@@ -156,7 +156,24 @@ class SnmpProvider extends DiscoveryProvider {
         await super.stop();
 
     }
+    //---------------------------------------------------
+    //Safe Session
+    //---------------------------------------------------
+    createSafeSession(ip) {
+        const session = this.client.createSession(ip);
 
+        session.on("error", (error) => {
+            logger.error(`[SNMP] Session-Fehler bei: ${ip} : ${error.message} `);
+
+            this.emit("hostError", {
+                ip,
+                message: error.message,
+                source: "snmp-session"
+            });
+        });
+
+        return session;
+    }
     // --------------------------------------------------
     // Discovery Scan
     // --------------------------------------------------
@@ -404,11 +421,12 @@ class SnmpProvider extends DiscoveryProvider {
 
         //const profile = this.getProfileForIp(ip)
         //console.log(profile);
-       const session = this.client.createSession(ip);
+       //const session = this.createSafeSession(ip);
+        let session = null;
 
         try {
 
-            
+            session = this.createSafeSession(ip);
 
             const system = await this.client.get(
                 session,
@@ -571,8 +589,9 @@ class SnmpProvider extends DiscoveryProvider {
 
         } finally {
 
-            this.client.close(session);
-
+            if (session) {
+                this.client.close(session);
+            }
         }
 
     }
@@ -747,14 +766,14 @@ class SnmpProvider extends DiscoveryProvider {
 
     async refreshPrinter(printer) {
 
-        const session = this.client.createSession(
-            printer.ip
-        );
+        //const session = this.client.createSession(printer.ip);
+        let session = null;
 
         try {
 
-            const mibData =
-                await this.mib.read(session);
+            session = this.createSafeSession(printer.ip);
+
+            const mibData = await this.mib.read(session);
 
             const now = new Date();
 
@@ -862,8 +881,9 @@ class SnmpProvider extends DiscoveryProvider {
 
         } finally {
 
-            this.client.close(session);
-
+            if (session) {
+                this.client.close(session);
+            }
         }
 
     }
